@@ -39,6 +39,7 @@ import {
   GrantList,
   GrantRemoved,
   KeysRevoked,
+  MAX_MANIFEST_BYTES,
   Me,
   PROTOCOL_VERSION,
   PublishResult,
@@ -407,6 +408,17 @@ function buildManifest(input: {
 function requireValidManifest(manifest: VersionManifest, scriptPath: string): void {
   const parsed = VersionManifest.safeParse(manifest);
   if (parsed.success) {
+    const bytes = Buffer.byteLength(JSON.stringify(manifest));
+    if (bytes > MAX_MANIFEST_BYTES) {
+      const mebibytes = (n: number) => (n / 1024 / 1024).toFixed(1).replace(/\.0$/, "");
+      throw new DekError(
+        `cannot publish: the manifest is ${mebibytes(bytes)} MiB, and dek.pub takes ${mebibytes(MAX_MANIFEST_BYTES)} MiB at most`,
+        {
+          path: scriptPath,
+          hint: "the slides' scripts make most of it; shorten them or split the deck, then publish again",
+        },
+      );
+    }
     return;
   }
   const issue = parsed.error.issues[0];

@@ -16,6 +16,8 @@ Amended by [83. Let a dek.pub person list and revoke their CLI keys, and revoke 
 
 Amended by [112. Tighten dek.pub protocol negotiation and return invited from POST grants](0112-tighten-dek-pub-protocol-negotiation-and-return-invited-from-post-grants.md)
 
+Amended by [115. Bound a dek.pub manifest and every JSON body by their bytes, and keep a version one upload](0115-bound-a-dek-pub-manifest-and-every-json-body-by-their-bytes-and-keep-a-version-one-upload.md)
+
 ## Context
 
 dek.pub is the service that shows a talk online: the slides, the script beside them for those it is shared with, and comments on a slide or a passage. The server and `dekc` share the shapes and paths in `src/pub/protocol.ts`. What was missing is the CLI that signs in, publishes, sets who may read and comment, and brings the comments back, for a person at a terminal and for an agent alike ([Agent Usability Criteria](../docs/guide/agent-criteria.md): every result in `--json`, no prompt, the exit code by severity).

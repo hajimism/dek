@@ -70,10 +70,49 @@ export async function api(
   }
 }
 
+/**
+ * The most a JSON body may hold. The largest the API reads is a list of sign-up invites or a
+ * comment with its quoted passages, a few hundred kibibytes at the most their schemas allow.
+ */
+export const MAX_JSON_BYTES = 1024 * 1024;
+
+/**
+ * The request's body as text, read no further than `max` bytes: one that says it is longer is
+ * refused unread, and one that turns out longer is refused as soon as it is.
+ */
+async function bodyText(request: Request, max: number): Promise<string> {
+  const tooLarge = () =>
+    new ApiError(413, "too_large", `a request's body may hold ${max / 1024 / 1024} MiB at most`);
+  if (Number(request.headers.get("content-length")) > max) {
+    throw tooLarge();
+  }
+  const reader = request.body?.getReader();
+  if (!reader) {
+    return "";
+  }
+  const decoder = new TextDecoder();
+  let text = "";
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel();
+      throw tooLarge();
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
 export async function jsonBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T>> {
+  const text = await bodyText(c.req.raw, MAX_JSON_BYTES);
   let value: unknown;
   try {
-    value = await c.req.json();
+    value = JSON.parse(text);
   } catch {
     throw new ApiError(400, "bad_json", "the body is not JSON");
   }
