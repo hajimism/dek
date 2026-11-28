@@ -35,6 +35,14 @@ export function followInside(path: string, root: string): string | undefined {
   if (real === asWritten) {
     return real;
   }
+  // The real name differs with no link on the way. On a disk that takes `Deck` for `deck`, or one
+  // spelling of a letter for another, that is the name as the disk keeps it. Otherwise it is not
+  // this path's name at all: a file's real name is read from the file once it is open, and for
+  // one another process replaces in that instant, as dev servers racing for one lock do, it can
+  // be a name the file no longer has, or the other of its two names while it is linked into place.
+  if (!hasLink(realRoot, relative(realRoot, asWritten))) {
+    return sameName(real, asWritten) ? real : asWritten;
+  }
   const rel = relative(realRoot, real);
   if (
     !isInside(real, realRoot) ||
@@ -44,6 +52,29 @@ export function followInside(path: string, root: string): string | undefined {
     return undefined;
   }
   return real;
+}
+
+/** Whether two paths differ only as a disk that ignores case, or a letter's spelling, would let them. */
+function sameName(a: string, b: string): boolean {
+  const plain = (path: string) => path.normalize("NFC").toLowerCase();
+  return plain(a) === plain(b);
+}
+
+/** Whether any part of `rest`, a path under `from`, is a link; a part that is not there ends it. */
+function hasLink(from: string, rest: string): boolean {
+  let at = from;
+  for (const part of rest.split(sep).filter(Boolean)) {
+    at = join(at, part);
+    try {
+      if (lstatSync(at).isSymbolicLink()) {
+        return true;
+      }
+    } catch {
+      // Not there, or not to be read: nothing below it is either, and it is judged as written.
+      return false;
+    }
+  }
+  return false;
 }
 
 /** The deepest part of `path` that exists, with its links resolved, then the rest as written. */
