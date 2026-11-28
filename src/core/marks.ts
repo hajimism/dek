@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { DekError } from "./error.ts";
 import type { ProjectDeck } from "./resolve.ts";
-import { readSourceIfExists, writeInside } from "./safe-fs.ts";
+import { readSourceIfExists, whileHolding, writeInside } from "./safe-fs.ts";
 import type { Section } from "./schema.ts";
 import type { Position } from "./step.ts";
 import { formatZodIssues } from "./zod.ts";
@@ -64,18 +64,21 @@ export function toggleMark(
       { hint: "reload the presenter view: the script changed since it opened" },
     );
   }
-  const file = readMarksFile(root);
-  const marks = file.decks[deck.name] ?? [];
-  const at = marks.findIndex((mark) => sameBeat(mark, beat));
-  const next =
-    at >= 0
-      ? marks.filter((_, index) => index !== at)
-      : [...marks, { ...beat.anchor, was: beat.text, markedAt: now.toISOString() }];
-  writeMarksFile(root, deck.name, next, file);
-  return {
-    marked: at < 0,
-    positions: positionsOf(deck, next),
-  };
+  // Read and written as one step: another deck's server may be marking a beat of its own.
+  return whileHolding(marksPath(root), root, () => {
+    const file = readMarksFile(root);
+    const marks = file.decks[deck.name] ?? [];
+    const at = marks.findIndex((mark) => sameBeat(mark, beat));
+    const next =
+      at >= 0
+        ? marks.filter((_, index) => index !== at)
+        : [...marks, { ...beat.anchor, was: beat.text, markedAt: now.toISOString() }];
+    writeMarksFile(root, deck.name, next, file);
+    return {
+      marked: at < 0,
+      positions: positionsOf(deck, next),
+    };
+  });
 }
 
 /** The deck's marks in the order they were made, each where the script has it now. */
@@ -104,12 +107,18 @@ export function markedPositions(root: string, deck: ProjectDeck): Position[] {
 
 /** Drop the deck's marks, the other decks' kept; how many there were. */
 export function clearMarks(root: string, deck: ProjectDeck): number {
-  const file = readMarksFile(root);
-  const count = file.decks[deck.name]?.length ?? 0;
-  if (count > 0) {
-    writeMarksFile(root, deck.name, [], file);
+  // With no marks of this deck's there is nothing to write, and no guard to take for it.
+  if ((readMarksFile(root).decks[deck.name]?.length ?? 0) === 0) {
+    return 0;
   }
-  return count;
+  return whileHolding(marksPath(root), root, () => {
+    const file = readMarksFile(root);
+    const count = file.decks[deck.name]?.length ?? 0;
+    if (count > 0) {
+      writeMarksFile(root, deck.name, [], file);
+    }
+    return count;
+  });
 }
 
 type FoundBeat = {

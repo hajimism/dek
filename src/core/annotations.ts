@@ -12,7 +12,7 @@ import { DekError } from "./error.ts";
 import { shellName } from "./escape.ts";
 import { deckSlides, type WrittenElement, writtenElements } from "./html.ts";
 import { type ProjectDeck, readDeckFile } from "./resolve.ts";
-import { readSourceIfExists, writeInside } from "./safe-fs.ts";
+import { readSourceIfExists, whileHolding, writeInside } from "./safe-fs.ts";
 import { resolveStop } from "./step.ts";
 import { formatZodIssues } from "./zod.ts";
 
@@ -101,44 +101,48 @@ export function applyAnnotationOp(
   op: AnnotationOp,
   now: Date = new Date(),
 ): { annotations: AnnotationRow[]; removed?: Annotation[] } {
-  const file = readAnnotationsFile(root);
-  const notes = file.decks[deck.name] ?? [];
-  const known = (id: string): Annotation => {
-    const found = notes.find((note) => note.id === id);
-    if (!found) {
-      throw new DekError(`no note ${id} on deck "${deck.name}"`, {
-        hint: "reload the page: the notes changed since it read them",
-      });
+  // Read and written as one step: another deck's server may be writing a note of its own.
+  const removed = whileHolding(annotationsPath(root), root, () => {
+    const file = readAnnotationsFile(root);
+    const notes = file.decks[deck.name] ?? [];
+    const known = (id: string): Annotation => {
+      const found = notes.find((note) => note.id === id);
+      if (!found) {
+        throw new DekError(`no note ${id} on deck "${deck.name}"`, {
+          hint: "reload the page: the notes changed since it read them",
+        });
+      }
+      return found;
+    };
+    let next: Annotation[];
+    let taken: Annotation[] | undefined;
+    switch (op.op) {
+      case "add":
+        next = [...notes, newAnnotation(deck, op, now)];
+        break;
+      case "edit": {
+        const target = known(op.id);
+        next = notes.map((note) => (note === target ? { ...note, text: op.text } : note));
+        break;
+      }
+      case "remove": {
+        const target = known(op.id);
+        next = notes.filter((note) => note !== target);
+        break;
+      }
+      case "clear":
+        next = [];
+        taken = notes;
+        break;
+      case "restore": {
+        const ids = new Set(notes.map((note) => note.id));
+        next = [...notes, ...op.annotations.filter((note) => !ids.has(note.id))];
+        break;
+      }
     }
-    return found;
-  };
-  let next: Annotation[];
-  let removed: Annotation[] | undefined;
-  switch (op.op) {
-    case "add":
-      next = [...notes, newAnnotation(deck, op, now)];
-      break;
-    case "edit": {
-      const target = known(op.id);
-      next = notes.map((note) => (note === target ? { ...note, text: op.text } : note));
-      break;
-    }
-    case "remove": {
-      const target = known(op.id);
-      next = notes.filter((note) => note !== target);
-      break;
-    }
-    case "clear":
-      next = [];
-      removed = notes;
-      break;
-    case "restore": {
-      const ids = new Set(notes.map((note) => note.id));
-      next = [...notes, ...op.annotations.filter((note) => !ids.has(note.id))];
-      break;
-    }
-  }
-  writeAnnotationsFile(root, deck.name, next, file);
+    writeAnnotationsFile(root, deck.name, next, file);
+    return taken;
+  });
   return { annotations: listAnnotations(root, deck), ...(removed ? { removed } : {}) };
 }
 
@@ -147,8 +151,6 @@ export function applyAnnotationOp(
  * is kept for the next reader, so a note follows its element through edit after edit.
  */
 export function listAnnotations(root: string, deck: ProjectDeck): AnnotationRow[] {
-  const file = readAnnotationsFile(root);
-  const notes = file.decks[deck.name] ?? [];
   const slides = deckSlides(deck);
   const present = new Map<string, WrittenElement[] | undefined>();
   const elementsOf = (slug: string): WrittenElement[] | undefined => {
@@ -158,27 +160,46 @@ export function listAnnotations(root: string, deck: ProjectDeck): AnnotationRow[
     }
     return present.get(slug);
   };
-  const followed = notes.map((note) => follow(note, elementsOf(note.slug)));
-  const moved = followed.some(({ note }, index) => note !== notes[index]);
-  if (moved) {
-    writeAnnotationsFile(
-      root,
-      deck.name,
-      followed.map(({ note }) => note),
-      file,
-    );
+  const followIn = (file: AnnotationsFile) => {
+    const notes = file.decks[deck.name] ?? [];
+    const followed = notes.map((note) => follow(note, elementsOf(note.slug)));
+    return { file, followed, moved: followed.some(({ note }, index) => note !== notes[index]) };
+  };
+  let read = followIn(readAnnotationsFile(root));
+  if (read.moved) {
+    // Only a note that moved is written, and then as one step with reading the file again.
+    read = whileHolding(annotationsPath(root), root, () => {
+      const again = followIn(readAnnotationsFile(root));
+      if (again.moved) {
+        writeAnnotationsFile(
+          root,
+          deck.name,
+          again.followed.map(({ note }) => note),
+          again.file,
+        );
+      }
+      return again;
+    });
   }
-  return order(deck, followed).map(({ note, found }, index) => toRow(deck, note, found, index + 1));
+  return order(deck, read.followed).map(({ note, found }, index) =>
+    toRow(deck, note, found, index + 1),
+  );
 }
 
 /** Drop the deck's notes, the other decks' kept; how many there were. */
 export function clearAnnotations(root: string, deck: ProjectDeck): number {
-  const file = readAnnotationsFile(root);
-  const count = file.decks[deck.name]?.length ?? 0;
-  if (count > 0) {
-    writeAnnotationsFile(root, deck.name, [], file);
+  // With no notes of this deck's there is nothing to write, and no guard to take for it.
+  if ((readAnnotationsFile(root).decks[deck.name]?.length ?? 0) === 0) {
+    return 0;
   }
-  return count;
+  return whileHolding(annotationsPath(root), root, () => {
+    const file = readAnnotationsFile(root);
+    const count = file.decks[deck.name]?.length ?? 0;
+    if (count > 0) {
+      writeAnnotationsFile(root, deck.name, [], file);
+    }
+    return count;
+  });
 }
 
 type AddOp = Extract<AnnotationOp, { op: "add" }>;

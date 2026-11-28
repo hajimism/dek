@@ -6,7 +6,7 @@ import { requireDeckFromCwd } from "../../src/cli/scope.ts";
 import { addReading, listSpeakers, pinVoice, sayVoice, synthVoice } from "../../src/cli/voice.ts";
 import { DekError } from "../../src/core/error.ts";
 import { loadVoiceDict } from "../../src/core/voice.ts";
-import { jsonStdout, runDek } from "../helpers/cli.ts";
+import { jsonStdout, runDek, runInProcess } from "../helpers/cli.ts";
 import { withEnv } from "../helpers/env.ts";
 import { type FakeVoicevox, startFakeVoicevox } from "../helpers/fake-voicevox.ts";
 import { withTempProject } from "../helpers/project.ts";
@@ -128,6 +128,38 @@ describe("dekc voice and its subcommands", () => {
         const again = await synthVoice(requireDeckFromCwd(deckDir));
         expect(again.action).toBe("synth");
       });
+    });
+  });
+
+  test.serial("plays what it says, and with --json writes it and plays nothing", async () => {
+    await withVoiceDeck(async (root, deckDir, fake) => {
+      // A player that only says it was run, where the system's would be found.
+      const bin = join(root, "bin");
+      const played = join(root, "played");
+      await mkdir(bin);
+      for (const name of ["afplay", "aplay"]) {
+        await writeFile(join(bin, name), `#!/bin/sh\necho "$1" >> "${played}"\n`, { mode: 0o755 });
+      }
+      const env = {
+        DEK_VOICE_URL: fake.url,
+        // Anything but 0 leaves the playing on, which the deck's own setting here turned off.
+        DEK_VOICE_PLAY: "1",
+        PATH: `${bin}:${process.env.PATH}`,
+      };
+      const quiet = await runInProcess(["voice", "say", "こんにちは", "--json"], {
+        cwd: deckDir,
+        env,
+      });
+      expect(quiet.exitCode).toBe(0);
+      expect(jsonStdout<{ path: string }>(quiet).path).toEndWith(".cache/voice/say.wav");
+      expect(await Bun.file(played).exists()).toBe(false);
+      expect(await Bun.file(join(deckDir, ".cache", "voice", "say.wav")).exists()).toBe(true);
+
+      const aloud = await runInProcess(["voice", "say", "こんにちは"], { cwd: deckDir, env });
+      expect(aloud.exitCode).toBe(0);
+      expect((await Bun.file(played).text()).trim()).toBe(
+        join(deckDir, ".cache", "voice", "say.wav"),
+      );
     });
   });
 

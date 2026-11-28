@@ -1,10 +1,10 @@
 import { watch } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import type { LiveEvent } from "../core/live-protocol.ts";
 import type { PlaywrightRunner } from "../core/playwright.ts";
 import { type Project, resolveProject } from "../core/resolve.ts";
 import { createEventHub, type DeckEvent, type EventHub } from "./hub.ts";
-import { type Stoppable, watchDeck } from "./watch.ts";
+import { POLL_INTERVAL_MS, type Stoppable, watchDeck } from "./watch.ts";
 
 export type ProjectWatch = {
   /** The project as last read: re-read after a sync, so decks that come and go show. */
@@ -28,6 +28,8 @@ export function createProjectWatch(options: {
   visualRunner?: PlaywrightRunner;
   pollIntervalMs: number;
   onChange: () => void;
+  /** What watches the decks directory; `fs.watch` when left out. */
+  watchDir?: typeof watch;
 }): ProjectWatch {
   const { root, scopedDeckName } = options;
   let project = options.project;
@@ -89,21 +91,12 @@ export function createProjectWatch(options: {
   };
 
   reconcileWatchers();
-  let decksDirWatcher: Stoppable | undefined;
-  if (!scopedDeckName) {
-    try {
-      const dirWatcher = watch(join(project.root, "decks"), { recursive: true }, refreshProject);
-      const timer = setInterval(refreshProject, options.pollIntervalMs);
-      decksDirWatcher = {
-        close() {
-          dirWatcher.close();
-          clearInterval(timer);
-        },
-      };
-    } catch {
-      decksDirWatcher = undefined;
-    }
-  }
+  const decksDirWatcher = scopedDeckName
+    ? undefined
+    : watchDeckSet(join(project.root, "decks"), refreshProject, {
+        pollIntervalMs: options.pollIntervalMs,
+        watchDir: options.watchDir ?? watch,
+      });
 
   return {
     project: () => project,
@@ -115,6 +108,71 @@ export function createProjectWatch(options: {
       }
       decksDirWatcher?.close();
       hub.close();
+    },
+  };
+}
+
+/** How long after an edit under `decks/` the project is read again: once for a burst of writes. */
+const REFRESH_DEBOUNCE_MS = 50;
+
+/**
+ * Run `refresh` when a deck may have come or gone: shortly after fs.watch reports an edit to a
+ * deck's folder or its script.md, and on a poll for what it misses. An edit deeper in a deck, to a
+ * slide or an asset, changes no deck's being there and is the deck's own watcher's to report. The
+ * poll does not depend on the watcher: where the folder cannot be watched, or the watcher fails
+ * later, the poll goes on, turned on even when it was off.
+ */
+function watchDeckSet(
+  dir: string,
+  refresh: () => void,
+  options: { pollIntervalMs: number; watchDir: typeof watch },
+): Stoppable {
+  let debounce: ReturnType<typeof setTimeout> | undefined;
+  let timer: ReturnType<typeof setInterval> | undefined;
+  let watcher: ReturnType<typeof watch> | undefined;
+  let closed = false;
+
+  const schedule = (_event: string, filename: string | Buffer | null): void => {
+    if (filename !== null && String(filename).split(sep).length > 2) {
+      return;
+    }
+    if (debounce) {
+      clearTimeout(debounce);
+    }
+    debounce = setTimeout(refresh, REFRESH_DEBOUNCE_MS);
+  };
+  const startPoll = (ms: number): void => {
+    if (timer || closed || ms <= 0) {
+      return;
+    }
+    timer = setInterval(refresh, ms);
+  };
+  const pollAlone = (): void => {
+    watcher?.close();
+    watcher = undefined;
+    startPoll(options.pollIntervalMs || POLL_INTERVAL_MS);
+  };
+
+  startPoll(options.pollIntervalMs);
+  try {
+    watcher = options.watchDir(dir, { recursive: true }, schedule);
+    // Unheard, a watcher's error would end the server as an unhandled event.
+    watcher.on("error", pollAlone);
+  } catch {
+    // No recursive watch here, or no file handle left for one.
+    pollAlone();
+  }
+
+  return {
+    close() {
+      closed = true;
+      if (debounce) {
+        clearTimeout(debounce);
+      }
+      if (timer) {
+        clearInterval(timer);
+      }
+      watcher?.close();
     },
   };
 }

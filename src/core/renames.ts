@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { Rename } from "../pub/protocol.ts";
 import { DekError } from "./error.ts";
-import { readSourceIfExists, removeInside, writeInside } from "./safe-fs.ts";
+import { readSourceIfExists, removeInside, whileHolding, writeInside } from "./safe-fs.ts";
 import { formatZodIssues } from "./zod.ts";
 
 /**
@@ -60,35 +60,40 @@ export function renameRecord(
   return {
     path,
     apply() {
-      const existed = readSourceIfExists(path, root) !== undefined;
-      const file = readRenamesFile(root);
-      const entries = file.decks[deck] ?? [];
-      const last = entries.at(-1);
-      if (options.once && last?.from === from && last.to === to) {
-        return;
-      }
-      writeRenamesFile(root, { ...file.decks, [deck]: [...entries, rename] });
-      added = { existed };
+      whileHolding(path, root, () => {
+        const existed = readSourceIfExists(path, root) !== undefined;
+        const file = readRenamesFile(root);
+        const entries = file.decks[deck] ?? [];
+        const last = entries.at(-1);
+        if (options.once && last?.from === from && last.to === to) {
+          return;
+        }
+        writeRenamesFile(root, { ...file.decks, [deck]: [...entries, rename] });
+        added = { existed };
+      });
     },
     undo() {
-      if (!added) {
+      const applied = added;
+      if (!applied) {
         return;
       }
-      const file = readRenamesFile(root);
-      const entries = [...(file.decks[deck] ?? [])];
-      const index = entries.findLastIndex(
-        (entry) => entry.from === rename.from && entry.to === rename.to && entry.at === rename.at,
-      );
-      if (index >= 0) {
-        entries.splice(index, 1);
-      }
-      const { [deck]: _, ...others } = file.decks;
-      const decks = entries.length > 0 ? { ...others, [deck]: entries } : others;
-      if (!added.existed && Object.keys(decks).length === 0) {
-        removeInside(path, root);
-      } else {
-        writeRenamesFile(root, decks);
-      }
+      whileHolding(path, root, () => {
+        const file = readRenamesFile(root);
+        const entries = [...(file.decks[deck] ?? [])];
+        const index = entries.findLastIndex(
+          (entry) => entry.from === rename.from && entry.to === rename.to && entry.at === rename.at,
+        );
+        if (index >= 0) {
+          entries.splice(index, 1);
+        }
+        const { [deck]: _, ...others } = file.decks;
+        const decks = entries.length > 0 ? { ...others, [deck]: entries } : others;
+        if (!applied.existed && Object.keys(decks).length === 0) {
+          removeInside(path, root);
+        } else {
+          writeRenamesFile(root, decks);
+        }
+      });
       added = undefined;
     },
   };

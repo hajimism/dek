@@ -61,8 +61,8 @@ FC_SEED=1234 FC_PATH=0:1:2 bun test --timeout=20000 tests/core/css-scan.test.ts 
 
 A few APIs are easy to call and hard to call safely, so each one stays in the module that guards it, and `bunx biome ci .` fails any other file in `src/` that uses it:
 
-- **Writing, moving, or removing a file** (`node:fs` beyond the reads `biome.json` lists in `allowImportNames`, `node:fs/promises`, `Bun.write`): `src/core/safe-fs.ts`. It refuses a link out of the project, renames a fresh file into place, and keeps the mode of the file it replaces.
-- **Starting a program** (`Bun.spawn`, `Bun.spawnSync`, `Bun.$`, `node:child_process`): `runPiped` and `runJsonWorker` in `src/core/spawn.ts`. They stop the program at its timeout, SIGTERM then SIGKILL, and pass it the environment as it is now.
+- **Writing, moving, or removing a file** (`node:fs` beyond the reads `biome.json` lists in `allowImportNames`, `node:fs/promises`, `Bun.write`): `src/core/safe-fs.ts`. It refuses a link out of the project, renames a fresh file into place, and keeps the mode of the file it replaces. A file another program writes itself, as ffmpeg writes a video, goes beside its place first (`writtenBeside`), and a file every deck's commands change, as `.dek/marks.json` is, is read and written under `whileHolding`.
+- **Starting a program** (`Bun.spawn`, `Bun.spawnSync`, `Bun.$`, `node:child_process`): `runPiped` and `runJsonWorker` in `src/core/spawn.ts`. They stop the program at its timeout, SIGTERM then SIGKILL, pass it the environment as it is now, and pass on a signal that ends dek, so no program outlives the `dekc` that started it.
 - **Reading a tar** (`Bun.Archive`): `readTar` in `src/core/tar.ts`, which unpacks no more than was counted. Only `src/core/pack.ts` uses `Bun.Archive`, to write a pack.
 - **Fetching** (`fetch`): no one module. Each call has a deadline, an `AbortSignal.timeout` and an error that says what did not answer, as in `src/core/github.ts`. `src/runtime/` runs in the browser and fetches freely.
 

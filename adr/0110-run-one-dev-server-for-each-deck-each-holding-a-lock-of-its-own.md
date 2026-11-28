@@ -6,9 +6,11 @@ Date: 2026-11-23
 
 Accepted
 
-Amends [26. Check scanners and server state over generated inputs, with fast-check](0026-check-scanners-and-server-state-over-generated-inputs-with-fast-check.md)
+Amends [26. Check scanners and server state over generated inputs with fast-check](0026-check-scanners-and-server-state-over-generated-inputs-with-fast-check.md)
 
 Amends [28. Let a project's code run only as a page, a ref's only in an offline sandbox, and the dev server act only for its own pages](0028-let-a-project-s-code-run-only-as-a-page-a-ref-s-only-in-an-offline-sandbox-and-the-dev-server-act-only-for-its-own-pages.md)
+
+Amended by [116. Stop what dek started when dek is stopped, put a dist file in place whole, and change a file the decks share one writer at a time](0116-stop-what-dek-started-when-dek-is-stopped-put-a-dist-file-in-place-whole-and-change-a-file-the-decks-share-one-writer-at-a-time.md)
 
 ## Context
 

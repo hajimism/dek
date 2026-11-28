@@ -91,7 +91,7 @@ A ref's text is someone else's, and dek keeps it apart from its own words. A hin
 | `dekc cues [deck]` | Print the spoken cues as `Cue[]`. Paragraphs only. No engine needed. |
 | `dekc voice [deck]` | Synthesize changed sentences into `.cache/voice/`. Also runs on save. Gives up on an engine that takes more than 10 s to list its speakers or name its version, 60 s to read a sentence, or 5 minutes to speak it. |
 | `dekc voice [deck] speakers` | List the engine's speakers. |
-| `dekc voice [deck] say <text>` | Speak one sentence. |
+| `dekc voice [deck] say <text>` | Speak one sentence, kept at `.cache/voice/say.wav`. With `--json` it is written and not played: the result names the file. |
 | `dekc voice [deck] dict add <word> <kana> [--accent N]` | Add a reading to `voice/dict.toml`, with the accent position when given. |
 | `dekc voice [deck] pin` | Copy the master audio and `timeline.json` into `voice/pin/`. |
 | `dekc build [deck] [--root-dist] [--url <url>] [--public] [--no-script]` | Write one HTML file to `decks/<deck>/dist/<deck>.html`, or `<root>/dist/<deck>.html` with `--root-dist`. Slide stylesheets and scripts are inlined. Lint never stops a build: a section with no HTML is built from its skeleton, a slide script that cannot run (`DEK016`) is left out and its slide built without motion, and when dek's rules find something (rumdl is `dekc lint`'s alone), the output says how many and `--json` includes the diagnostics. The page carries link preview tags; given the URL `dist/` is served from (`url` in `dek.toml`, or `--url`, which wins), the first slide also becomes `dist/<deck>.png` for `og:image`. See [On the web](/guide/present#on-the-web). `--public` builds a page for anyone who has the link: its presenter view leaves out the script's stage directions and HTML comments. Without it, the presenter view carries the whole script, a URL or not. `--no-script` builds the slides alone: the page carries no script at all, not even the beats' headings, and has no presenter view; it is what dek.pub shows readers of a deck whose script is not public. `--json` returns `outs`, `images`, `diagnostics`, and `slideMaps`, one map per deck in the order of `outs`: its `deck`, the built file as `out`, and each slide's `slug`, `title`, the heading's `line` in `script.md`, its `steps` as `dekc shot --step` takes them (`0` as the slide arrives, then each beat's `{#id}` or number, with its `title`), its `script` as Markdown, and the `paragraphs` said aloud as plain text. The script is the one the page carries, so with `--public` it has no stage directions. |
@@ -152,7 +152,7 @@ dek reads its `DEK_` variables only from the environment it starts in, never fro
 | `GH_TOKEN` | Read as `GITHUB_TOKEN` when that is unset. |
 | `DEK_RUMDL` | Path to the rumdl binary, ahead of `PATH` and the `node_modules/.bin` beside dek's own install. |
 | `DEK_VIDEO` | Path to an alternative video capture worker, used instead of the Playwright worker. |
-| `DEK_VOICE_PLAY` | Set to `0` to keep `dekc voice say` from playing the audio it synthesized. |
+| `DEK_VOICE_PLAY` | Set to `0` to keep `dekc voice say` from playing the audio it synthesized. With `--json` it never plays it. |
 | `DEK_VOICE_URL` | Base URL of the speech engine, overriding `voice.toml`. |
 | `NO_COLOR` | Set to turn colored output off, ahead of `FORCE_COLOR` and `CI`. |
 | `FORCE_COLOR` | Set to color output even when it is not a terminal. |

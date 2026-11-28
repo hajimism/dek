@@ -8,7 +8,7 @@ import {
   staticProblems,
   withoutImports,
 } from "./slide-script.ts";
-import { BUN_FLAGS } from "./spawn.ts";
+import { BUN_FLAGS, OverrunError, runPiped } from "./spawn.ts";
 import { suggest } from "./suggest.ts";
 
 /** One slide script as lint checks it: its source, and the slide's step keys to check `motion` by. */
@@ -28,7 +28,7 @@ export function slideScriptsProblems(scripts: ScriptInput[]): SlideScriptProblem
   const { results, pending } = prepareScripts(scripts);
   const codes = uncached(pending);
   if (codes.length > 0) {
-    // biome-ignore lint/nursery/noJsRestrictedProperties: lint's path is synchronous, the scripts get an empty environment, and a killed worker's lines still count; runPiped does none of these.
+    // biome-ignore lint/nursery/noJsRestrictedProperties: lint's path is synchronous, which runPiped is not.
     const stdout = Bun.spawnSync(evaluatorCommand(), {
       ...EVALUATOR_OPTIONS,
       stdin: Buffer.from(JSON.stringify(codes)),
@@ -49,21 +49,32 @@ export async function evaluateSlideScripts(
   const { results, pending } = prepareScripts(scripts);
   const codes = uncached(pending);
   if (codes.length > 0) {
-    // biome-ignore lint/nursery/noJsRestrictedProperties: as for spawnSync above; SIGTERM ends the worker, as no host object reaches its scripts.
-    const child = Bun.spawn(evaluatorCommand(), {
-      ...EVALUATOR_OPTIONS,
-      stdin: Buffer.from(JSON.stringify(codes)),
-    });
-    const timer = setTimeout(() => child.kill(), EVAL_BUDGET_MS);
-    try {
-      const stdout = await new Response(child.stdout).text();
-      await child.exited;
-      cacheSummaries(codes, parseSummaries(codes.length, stdout));
-    } finally {
-      clearTimeout(timer);
-    }
+    cacheSummaries(codes, parseSummaries(codes.length, await evaluatorOutput(codes)));
   }
   return finishProblems(results, pending);
+}
+
+/**
+ * What the evaluator wrote for `codes`, a line for each script it finished: all of them, or those
+ * it got to before its budget ran out and `runPiped` stopped it, SIGTERM and then SIGKILL. The
+ * scripts get an empty environment, as under `spawnSync` above.
+ */
+async function evaluatorOutput(codes: string[]): Promise<string> {
+  try {
+    const { stdout } = await runPiped(evaluatorCommand(), {
+      label: "slide scripts could not be evaluated",
+      hint: "the evaluator is one of dek's own files, run under the bun that runs dek; install dek again if it is missing",
+      stdin: JSON.stringify(codes),
+      timeoutMs: EVAL_BUDGET_MS,
+      env: {},
+    });
+    return stdout;
+  } catch (error) {
+    if (error instanceof OverrunError) {
+      return error.stdout;
+    }
+    throw error;
+  }
 }
 
 /**

@@ -31,7 +31,14 @@ export type PptxCliResult =
 
 export async function pptxCommand(
   { project, decks }: DecksTarget,
-  options: { rootDist?: boolean; public?: boolean; from?: string; shot?: boolean } = {},
+  options: {
+    rootDist?: boolean;
+    public?: boolean;
+    from?: string;
+    shot?: boolean;
+    /** Where a relative `from` is read from. */
+    cwd?: string;
+  } = {},
 ): Promise<Exclude<PptxCliResult, { action: "spec" }>> {
   if (options.shot && options.from === undefined) {
     throw new DekError("--shot draws the file --from writes", {
@@ -55,6 +62,7 @@ export async function pptxCommand(
       pptxFromFile({ project, deck }, from, {
         rootDist: options.rootDist,
         shot: options.shot,
+        ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
       }),
     );
     return {

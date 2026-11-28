@@ -804,9 +804,9 @@ export const COMMANDS = {
         args: ["text..."],
         flags: [],
         usage: ["dekc voice [deck] say <text>"],
-        run: async ({ target, args }) => {
+        run: async ({ target, args, flags }) => {
           const { sayVoice } = await import("./voice.ts");
-          return sayVoice(target, args.text);
+          return sayVoice(target, args.text, { play: flags.json !== true });
         },
       },
       "dict add": {
@@ -927,13 +927,14 @@ export const COMMANDS = {
       "dekc pptx spec   .cache/pptx/: deck.pptx.json (the PPTX as JSON) + spec.json (each slide's elements, shot, parts)",
       "dekc pptx --from <file> [--shot]   write the edited JSON as dist/<deck>.pptx; diagnostics pptx-* against spec.json; --shot: Quick Look shots",
     ],
-    run: async ({ target, flags }) => {
+    run: async ({ cwd, target, flags }) => {
       const { pptxCommand } = await import("./pptx.ts");
       return pptxCommand(target, {
         rootDist: flags["root-dist"],
         public: flags.public,
         ...(flags.from === undefined ? {} : { from: flags.from }),
         shot: flags.shot,
+        cwd,
       });
     },
     subcommands: {

@@ -91,7 +91,7 @@ ref の文章は外部由来のため、dek 自身の出力と厳密に分離し
 | `dekc cues [deck]` | 読み上げ対象の段落を `Cue[]` で出力（音声エンジン不要） |
 | `dekc voice [deck]` | 変更のあった文だけを `.cache/voice/` へ合成（保存時にも自動実行）。話者・バージョン取得 10 秒、読み取得 60 秒、合成 5 分でタイムアウト |
 | `dekc voice [deck] speakers` | 音声エンジンの話者一覧を表示 |
-| `dekc voice [deck] say <text>` | 指定テキスト 1 文を合成して再生 |
+| `dekc voice [deck] say <text>` | 指定テキスト 1 文を合成して再生し、`.cache/voice/say.wav` に残す。`--json` では書き出すだけで再生せず、結果がファイルを示す |
 | `dekc voice [deck] dict add <word> <kana> [--accent N]` | `voice/dict.toml` に読み（および任意でアクセント位置）を登録 |
 | `dekc voice [deck] pin` | マスター音声と `timeline.json` を `voice/pin/` へ固定保存 |
 | `dekc build [deck] [--root-dist] [--url <url>] [--public] [--no-script]` | 1 ファイル HTML（`decks/<deck>/dist/<deck>.html`、または `--root-dist` で `<root>/dist/<deck>.html`）を生成。スライド専用 CSS・TS をインライン化する。lint エラーがあっても止まらず、HTML 未作成セクションは骨格から、動かないスクリプト（`DEK016`）は除外してビルドし、本体ルールの診断件数（`--json` は診断本体）を返す。公開 URL（`dek.toml` の `url` または優先される `--url`）があれば `og:image` 用に 1 枚目の `dist/<deck>.png` も書き出す（[Web で公開する](/ja/guide/present#web-で公開する)）。`--public` はト書きと HTML コメントを除外、`--no-script` は台本と発表者ビューを完全に除外（dek.pub の台本非公開表示で使用）。`--json` は `outs`・`images`・`diagnostics`・`slideMaps`（各デッキの `deck`・`out`・各スライドの `slug`/`title`/`line`/`steps`/`script`/`paragraphs`）を返す |
@@ -152,7 +152,7 @@ dek は `DEK_` で始まる環境変数を起動時のシェル環境からの�
 | `GH_TOKEN` | `GITHUB_TOKEN` 未設定時の代替 |
 | `DEK_RUMDL` | rumdl バイナリのパス（`PATH`・dek 同梱先より優先） |
 | `DEK_VIDEO` | 代替動画キャプチャワーカーのパス（Playwright ワーカーの代わり） |
-| `DEK_VOICE_PLAY` | `0` にすると `dekc voice say` で音声を再生しない |
+| `DEK_VOICE_PLAY` | `0` にすると `dekc voice say` で音声を再生しない。`--json` を付けたときは常に再生しない |
 | `DEK_VOICE_URL` | 音声エンジンのベース URL（`voice.toml` より優先） |
 | `NO_COLOR` | 設定すると出力の色付けを無効化（`FORCE_COLOR`・`CI` より優先） |
 | `FORCE_COLOR` | 設定すると非端末出力でも色を付ける |

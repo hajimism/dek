@@ -47,8 +47,16 @@ export async function listSpeakers({ deck }: DeckTarget): Promise<VoiceCliResult
   };
 }
 
-/** Speak one sentence in the deck's voice, and keep the audio at .cache/voice/say.wav. */
-export async function sayVoice({ deck }: DeckTarget, text: string): Promise<VoiceCliResult> {
+/**
+ * Speak one sentence in the deck's voice, and keep the audio at .cache/voice/say.wav. It is played
+ * too unless `play` is false, as it is with `--json`: whoever reads the JSON has the path, and no
+ * one is there to listen while a player holds the command.
+ */
+export async function sayVoice(
+  { deck }: DeckTarget,
+  text: string,
+  options: { play?: boolean } = {},
+): Promise<VoiceCliResult> {
   const settings = loadVoiceSettings(deck.dir);
   const baseUrl = engineBaseUrl(settings.engine);
   const speakers = await withEngine(settings.engine, baseUrl, () => fetchSpeakers(baseUrl));
@@ -58,7 +66,9 @@ export async function sayVoice({ deck }: DeckTarget, text: string): Promise<Voic
   const wav = await fetchSynthesis(baseUrl, query, styleId);
   const path = voiceCacheFile(deck.dir, "say.wav");
   writeInside(path, wav, deckProjectRoot(deck.dir));
-  await playWav(path);
+  if (options.play !== false) {
+    await playWav(path);
+  }
   return { action: "say", text, path };
 }
 

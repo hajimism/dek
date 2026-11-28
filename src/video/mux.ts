@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DekError } from "../core/error.ts";
+import { removeAtExit, writtenBeside } from "../core/safe-fs.ts";
 import { runPiped, workerCommand } from "../core/spawn.ts";
 import type { VideoFrame } from "./recorder.ts";
 
@@ -68,6 +69,10 @@ export async function muxVideo(options: {
     throw new DekError("no frames to mux", { hint: "run `dekc voice` then `dekc video`" });
   }
   const dir = mkdtempSync(join(tmpdir(), "dek-mux-"));
+  const forgetDir = removeAtExit(dir);
+  // ffmpeg writes beside the video and the whole file takes its place: an encode that fails, or
+  // is stopped halfway, leaves the video that was there.
+  const out = writtenBeside(options.outPath);
   try {
     const listPath = join(dir, "frames.txt");
     const lines: string[] = [];
@@ -110,7 +115,7 @@ export async function muxVideo(options: {
       "-ar",
       "48000",
       "-shortest",
-      options.outPath,
+      out.temp,
     ];
     const { stderr, exitCode } = await runPiped(ffmpegCommand(args), {
       label: "ffmpeg failed",
@@ -120,8 +125,13 @@ export async function muxVideo(options: {
     if (exitCode !== 0) {
       throw new DekError("ffmpeg failed", { hint: stderr.slice(0, 200) || "check ffmpeg output" });
     }
+    out.keep();
     return options.outPath;
+  } catch (error) {
+    out.drop();
+    throw error;
   } finally {
     rmSync(dir, { recursive: true, force: true });
+    forgetDir();
   }
 }

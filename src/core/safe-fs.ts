@@ -231,6 +231,130 @@ export function replaceFile(
   }
 }
 
+/**
+ * How often, and how long apart, a writer looks again for another to finish with a shared file:
+ * five seconds in all, far longer than any holder takes, so that only a guard no one will let go
+ * of is given up on, and a machine too busy to run the holder is waited out.
+ */
+const HOLD_TRIES = 1000;
+const HOLD_PAUSE_MS = 5;
+
+/**
+ * Run `change`, which reads the file at `path` and writes it again, as the only process doing so.
+ * A file that several processes change, as two dev servers change the project's marks, loses a
+ * change when both read it before either writes. So a writer changes it only while it holds
+ * `<path>.writing`, made where none is, which settles any race for it, and reads the file once it
+ * does. Whoever holds it is a few lines from done, so the wait is short; a holder that died left
+ * its process ID in the file, and one that no longer runs is taken over. `tries` is how often a
+ * test looks before it gives up.
+ */
+export function whileHolding<T>(
+  path: string,
+  root: string,
+  change: () => T,
+  options: { tries?: number } = {},
+): T {
+  const guard = `${path}.writing`;
+  const pause = new Int32Array(new SharedArrayBuffer(4));
+  for (let tries = 0; !createInside(guard, `${process.pid}\n`, root); tries += 1) {
+    if (holderIsGone(guard)) {
+      removeInside(guard, root);
+      continue;
+    }
+    if (tries >= (options.tries ?? HOLD_TRIES)) {
+      throw new DekError(`${relative(root, guard)} says another dekc is writing this file`, {
+        path: guard,
+        hint: "run this again; if it says the same, remove the file",
+      });
+    }
+    Atomics.wait(pause, 0, 0, HOLD_PAUSE_MS);
+  }
+  try {
+    return change();
+  } finally {
+    removeInside(guard, root);
+  }
+}
+
+/** True when the process a guard names no longer runs; false when it does, or the guard says none. */
+function holderIsGone(guard: string): boolean {
+  let pid: number;
+  try {
+    pid = Number(readFileSync(guard, "utf8").trim());
+  } catch {
+    // Removed since it was found there: the next try takes it.
+    return false;
+  }
+  if (!Number.isInteger(pid) || pid <= 0) {
+    return false;
+  }
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (error) {
+    return (error as { code?: string }).code === "ESRCH";
+  }
+}
+
+/** What is removed when dek exits, however it exits, unless forgotten first. */
+const leftovers = new Set<string>();
+let removingAtExit = false;
+
+/**
+ * Have `path`, a file or folder dek is working in, removed when dek exits before it is done with
+ * it, as when a signal ends dek while ffmpeg runs: a `finally` does not run then, an exit listener
+ * does. Returns what forgets the path, for when dek has dealt with it itself.
+ */
+export function removeAtExit(path: string): () => void {
+  // One listener for the process, however many paths come and go.
+  if (!removingAtExit) {
+    removingAtExit = true;
+    process.once("exit", () => {
+      for (const leftover of leftovers) {
+        rmSync(leftover, { recursive: true, force: true });
+      }
+    });
+  }
+  leftovers.add(path);
+  return () => leftovers.delete(path);
+}
+
+/**
+ * A file another program writes itself, such as ffmpeg, put in `path`'s place only once it is
+ * whole: the program writes `temp`, a new name beside `path` with the same extension, and `keep`
+ * renames it over `path`; `drop` removes it instead, and so does dek's exit before either. `path`
+ * is where `outputPath` said such a writer may write.
+ */
+export function writtenBeside(path: string): { temp: string; keep(): void; drop(): void } {
+  const extension = extname(path);
+  const temp = join(
+    dirname(path),
+    `.${basename(path, extension)}.${randomUUID().slice(0, 8)}.tmp${extension}`,
+  );
+  const forget = removeAtExit(temp);
+  const drop = () => {
+    rmSync(temp, { force: true });
+    forget();
+  };
+  return {
+    temp,
+    keep: () => {
+      try {
+        const mode = modeOf(path);
+        if (mode !== undefined) {
+          chmodSync(temp, mode);
+        }
+        renameSync(temp, path);
+        forget();
+      } catch (error) {
+        drop();
+        throw error;
+      }
+    },
+    drop,
+  };
+}
+
 /** The permission bits of the plain file at `path`, if one is there; a link's target is not asked. */
 function modeOf(path: string): number | undefined {
   try {
