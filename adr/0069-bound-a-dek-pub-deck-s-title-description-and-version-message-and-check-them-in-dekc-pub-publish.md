@@ -6,6 +6,8 @@ Date: 2026-11-14
 
 Accepted
 
+Amended by [115. Bound a dek.pub manifest and every JSON body by their bytes, and keep a version one upload](0115-bound-a-dek-pub-manifest-and-every-json-body-by-their-bytes-and-keep-a-version-one-upload.md)
+
 ## Context
 
 `src/pub/protocol.ts` bounds most of what a client sends dek.pub: comment text at 4000 characters, a slide's title and the event at 500, a quote at 500. A version's `title`, `description` and `message`, and the title `POST /api/decks` takes, had no bound. Only the 50 MiB cap on a whole version held them, so a title of several megabytes would reach a D1 row, every page and feed that prints it, and each mail that names the deck.

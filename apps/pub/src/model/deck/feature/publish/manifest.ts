@@ -3,6 +3,7 @@
 // without building it.
 
 import {
+  MAX_MANIFEST_BYTES,
   PROTOCOL_MIN_VERSION,
   PROTOCOL_VERSION,
   type Rename,
@@ -25,6 +26,16 @@ const REQUIRED_FILES = ["full", "public", "bare", "source"] as const;
 export function readManifest(value: unknown): VersionManifest {
   if (typeof value !== "string") {
     throw new ApiError(422, "missing_manifest", "the form has no manifest field");
+  }
+  // Refused before it is parsed: a character is a byte at least, so the longer check runs only on
+  // a manifest that may still fit.
+  if (value.length > MAX_MANIFEST_BYTES || byteLength(value) > MAX_MANIFEST_BYTES) {
+    throw new ApiError(
+      413,
+      "too_large",
+      `a version's manifest may hold ${MAX_MANIFEST_BYTES / 1024 / 1024} MiB at most`,
+      "the slides' scripts make most of it; shorten them or split the deck, then publish again",
+    );
   }
   let json: unknown;
   try {
@@ -61,6 +72,10 @@ export function readManifest(value: unknown): VersionManifest {
     );
   }
   return parsed.data;
+}
+
+function byteLength(text: string): number {
+  return new TextEncoder().encode(text).byteLength;
 }
 
 /** Refuse a manifest that leaves out a build, or sends a picture of a slide it does not have. */

@@ -408,6 +408,39 @@ describe("dekc pub publish", () => {
   );
 
   test.serial(
+    "stops before anything is sent when the manifest is larger than dek.pub takes",
+    async () => {
+      await withFakePub(async (fake) => {
+        signIn(fake);
+        // The manifest carries every slide's script, whole and by paragraph, so a script of over
+        // 4 MiB makes a manifest of twice that.
+        const long = SCRIPT.replace(
+          "速くなりました。",
+          Array.from({ length: 4400 }, () => "x".repeat(1000)).join("\n\n"),
+        );
+        await withTempProject(spec(long), async (root) => {
+          const scriptPath = join(root, "decks", "Why_Dek", "script.md");
+          const result = await publish(fake, root);
+          expect(result.exitCode).toBe(1);
+          expect(jsonStdout<Json>(result)).toMatchObject({
+            ok: false,
+            error: {
+              message: expect.stringMatching(
+                /^cannot publish: the manifest is 8\.\d MiB, and dek\.pub takes 4 MiB at most$/,
+              ),
+              path: "decks/Why_Dek/script.md",
+              hint: expect.stringContaining("shorten them or split the deck"),
+            },
+          });
+          expect(fake.requests.filter((request) => request.method === "POST")).toEqual([]);
+          expect(fake.decks.size).toBe(0);
+          expect(readFileSync(scriptPath, "utf8")).toBe(long);
+        });
+      });
+    },
+  );
+
+  test.serial(
     "leaves dek.pub and script.md untouched on first publish when the prepared version exceeds 50 MiB",
     async () => {
       await withFakePub(async (fake) => {

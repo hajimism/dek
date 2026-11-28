@@ -31,7 +31,8 @@ export default defineConfig({
               compatibilityFlags: ["nodejs_compat"],
               d1Databases: ["DB"],
               r2Buckets: ["STORAGE"],
-              bindings: { TEST_MIGRATIONS: migrations },
+              // APP_ORIGIN is the one setting the stores under test read, for the URLs they answer.
+              bindings: { TEST_MIGRATIONS: migrations, APP_ORIGIN: "https://dek.test" },
             },
           }),
         ],

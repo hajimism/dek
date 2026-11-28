@@ -74,6 +74,13 @@ function loosened(schema: z.ZodType): z.ZodType {
 /** The most a version may hold, every file and picture together; the server refuses more. */
 export const MAX_VERSION_BYTES = 50 * 1024 * 1024;
 
+/**
+ * The most a version's manifest may hold, as the JSON sent: the slide map with every script, and
+ * the renames. It bounds every field of the manifest that has no bound of its own, and what the
+ * server parses and keeps in D1 of one upload; the server refuses more.
+ */
+export const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
+
 /** The header the CLI sends its protocol version in. */
 export const PROTOCOL_HEADER = "dek-protocol";
 

@@ -6,6 +6,7 @@
 import type { Context } from "hono";
 import {
   fileName,
+  MAX_MANIFEST_BYTES,
   MAX_VERSION_BYTES,
   type PublishResult,
   shotField,
@@ -30,8 +31,8 @@ import {
 import { checkContents, isPng, KINDS, newRenames, readManifest } from "./manifest.ts";
 import { slideChanges } from "./slide-diff.ts";
 
-/** What the multipart framing and the manifest may add to the files. */
-const FORM_OVERHEAD = 4 * 1024 * 1024;
+/** What the manifest and the multipart framing, a header for each part, may add to the files. */
+const FORM_OVERHEAD = MAX_MANIFEST_BYTES + 1024 * 1024;
 
 const tooLarge = () => new ApiError(413, "too_large", "a version may hold 50 MiB at most");
 
