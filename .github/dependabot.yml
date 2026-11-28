@@ -1,7 +1,8 @@
 version: 2
 updates:
-  # One weekly PR per ecosystem, so updates arrive as a batch CI checks together. Not /sample:
-  # it installs this repository through `file:..`, and Dependabot hangs copying it.
+  # One weekly PR per ecosystem, so updates arrive as a batch CI checks together, and vite-plus
+  # in a PR of its own (ADR 118). Not /sample: it installs this repository through `file:..`,
+  # and Dependabot hangs copying it.
   - package-ecosystem: bun
     directory: /
     schedule:
@@ -10,7 +11,15 @@ updates:
     # updates do not wait.
     cooldown:
       default-days: 7
+    # vite-plus pins vitest and @vitest/* exactly, and apps/pub's `vite` alias names the
+    # vite-plus-core it pins, which Dependabot never moves. They move by hand in vite-plus's PR.
+    ignore:
+      - dependency-name: vitest
+      - dependency-name: "@vitest/*"
+    # A dependency goes to the first group it matches, so vite-plus stays out of the batch.
     groups:
+      vite-plus:
+        patterns: ["vite-plus"]
       dependencies:
         patterns: ["*"]
   # Actions are pinned to commit SHAs; this keeps the SHAs and their version comments current.
