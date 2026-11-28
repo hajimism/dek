@@ -88,6 +88,41 @@ describe("followInside", () => {
   });
 });
 
+describe("followInside beside another process", () => {
+  test("gives a file its own name while others replace it, as dev servers racing for a lock do", async () => {
+    await withTempDir(async (root) => {
+      await mkdir(join(root, ".dek", "servers"), { recursive: true });
+      const path = join(root, ".dek", "servers", "talk.json");
+      const replacer = join(import.meta.dir, "..", "helpers", "fake-replacer.ts");
+      const replacers = [0, 1].map(() =>
+        Bun.spawn(["bun", replacer, path], { stdin: "pipe", stdout: "pipe", stderr: "inherit" }),
+      );
+      try {
+        for (const each of replacers) {
+          const { value } = await each.stdout.getReader().read();
+          expect(new TextDecoder().decode(value)).toBe("ready\n");
+        }
+        const asked = followInside(path, root);
+        const other = new Set<string | undefined>();
+        const until = Date.now() + 500;
+        while (Date.now() < until) {
+          const real = followInside(path, root);
+          if (real !== asked) {
+            other.add(real);
+          }
+        }
+        expect([...other]).toEqual([]);
+      } finally {
+        for (const each of replacers) {
+          each.stdin.write("stop\n");
+          each.stdin.end();
+        }
+        await Promise.all(replacers.map((each) => each.exited));
+      }
+    });
+  }, 30_000);
+});
+
 describe("readSourceIfExists", () => {
   test("reads a file in the project, and nothing for a missing one", async () => {
     await withProject(async (root) => {
