@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { onOrphaned, stopOnce } from "../../src/cli/keep-alive.ts";
+import { stopOnce } from "../../src/cli/keep-alive.ts";
+import { onOrphaned } from "../../src/core/spawn.ts";
 import { cliPath } from "../helpers/cli.ts";
 import { withTempProject } from "../helpers/project.ts";
 import { WAIT_MS } from "../helpers/wait.ts";

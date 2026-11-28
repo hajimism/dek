@@ -5,6 +5,7 @@ import {
   engineMissingError,
   engineNameForUrl,
   engineSetupHint,
+  fetchAudioQuery,
   fetchSpeakers,
   fetchSynthesis,
   resolveStyleId,
@@ -154,5 +155,88 @@ describe("resolveStyleId", () => {
       expect((error as DekError).message).toContain("missing");
       expect((error as DekError).hint).toContain("dekc voice speakers");
     }
+  });
+});
+
+describe("an engine that answers something else", () => {
+  /** An engine that answers every path as `answer` says. */
+  async function withEngine(
+    answer: (path: string) => Response,
+    fn: (url: string) => Promise<void>,
+  ): Promise<void> {
+    const server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch: (request) => answer(new URL(request.url).pathname),
+    });
+    try {
+      await fn(`http://127.0.0.1:${server.port}`);
+    } finally {
+      await server.stop(true);
+    }
+  }
+
+  test("says which part of the answer it cannot read, in place of a TypeError later", async () => {
+    await withEngine(
+      (path) =>
+        path === "/speakers"
+          ? Response.json({ detail: "not an engine" })
+          : Response.json({ accent_phrases: [], speedScale: "fast" }),
+      async (url) => {
+        await expect(fetchSpeakers(url)).rejects.toMatchObject({
+          name: "DekError",
+          message: expect.stringContaining("voice engine answered /speakers with what dek does"),
+          hint: expect.stringContaining("VOICEVOX"),
+        });
+        await expect(fetchAudioQuery(url, "こんにちは", 3)).rejects.toMatchObject({
+          name: "DekError",
+          message: expect.stringContaining("speedScale"),
+        });
+      },
+    );
+    await withEngine(
+      () => new Response("<html>a login page</html>"),
+      async (url) => {
+        await expect(fetchSpeakers(url)).rejects.toMatchObject({
+          name: "DekError",
+          message: expect.stringContaining("voice engine answered /speakers"),
+        });
+      },
+    );
+  });
+
+  test("keeps what the engine said beyond what dek reads, to send back whole", async () => {
+    const fake = await startFakeVoicevox();
+    try {
+      const read = await fetchAudioQuery(fake.url, "こんにちは", 3);
+      expect(read).toMatchObject({
+        pitchScale: 0,
+        outputStereo: false,
+        accent_phrases: [{ accent: 1, is_interrogative: false }],
+      });
+    } finally {
+      await fake.close();
+    }
+  });
+
+  test("does not follow the engine elsewhere", async () => {
+    let followed = false;
+    await withEngine(
+      (path) => {
+        if (path === "/elsewhere") {
+          followed = true;
+          return Response.json([]);
+        }
+        return new Response(null, { status: 307, headers: { location: "/elsewhere" } });
+      },
+      async (url) => {
+        await expect(fetchSpeakers(url)).rejects.toMatchObject({
+          name: "DekError",
+          message: "voice engine sent /speakers elsewhere, with a 307",
+          hint: expect.stringContaining("/elsewhere"),
+        });
+      },
+    );
+    expect(followed).toBe(false);
   });
 });

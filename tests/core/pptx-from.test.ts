@@ -126,6 +126,37 @@ describe("pptxFromFile", () => {
     });
   });
 
+  test("skips the check, and still writes the file, when spec.json is not what dekc wrote", async () => {
+    for (const body of ["{", "[]", '{"source":1}']) {
+      await withDeck(json([titled]), async (deck, file) => {
+        await mkdir(join(deck, ".cache", "pptx"), { recursive: true });
+        await writeFile(join(deck, ".cache", "pptx", "spec.json"), body);
+        const done = await pptxFromFile(deck, file);
+        expect(done.diagnostics).toEqual([]);
+        expect(done.skipped).toEqual([
+          {
+            check: "pptx",
+            reason: "spec.json is not the JSON `dekc pptx spec` writes",
+            hint: "run `dekc pptx demo spec` again, then this again",
+          },
+        ]);
+        expect((await readFile(done.outPath)).byteLength).toBeGreaterThan(0);
+      });
+    }
+  });
+
+  test("reads a relative file from the folder the command ran in, not from dek's own", async () => {
+    await withDeck(json([titled]), async (deck) => {
+      const done = await pptxFromFile(deck, "pptx.json", { cwd: deck });
+      expect(done.outPath).toBe(join(deck, "dist", "demo.pptx"));
+      const elsewhere = await pptxFromFile(deck, "pptx.json", { cwd: join(deck, "slides") }).catch(
+        (error: unknown) => error,
+      );
+      expect(elsewhere).toBeInstanceOf(DekError);
+      expect((elsewhere as DekError).message).toBe("no file at pptx.json");
+    });
+  });
+
   test("refuses a field deck.pptx.json does not have, naming where it is", async () => {
     // A field the schema lacks, as a misspelled one would be.
     const extra = {

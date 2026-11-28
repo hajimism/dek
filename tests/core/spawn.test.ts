@@ -2,10 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { runJsonWorker, runPiped, workerCommand } from "../../src/core/spawn.ts";
+import { OverrunError, runJsonWorker, runPiped, workerCommand } from "../../src/core/spawn.ts";
 import { withTempDir } from "../helpers/fs.ts";
 import { rejectionOf } from "../helpers/rejection.ts";
-import { WAIT_MS } from "../helpers/wait.ts";
+import { WAIT_MS, waitFor } from "../helpers/wait.ts";
 
 const helpers = join(import.meta.dir, "..", "helpers");
 const parse = (text: string): Record<string, unknown> | null => {
@@ -264,5 +264,84 @@ describe("runPiped", () => {
         }),
       ),
     ).toMatchObject({ name: "DekError", message: "ffmpeg failed", hint: "install ffmpeg" });
+  });
+});
+
+describe("stopping dek", () => {
+  const SIGNALS = [
+    ["SIGTERM", 143],
+    ["SIGINT", 130],
+    ["SIGHUP", 129],
+  ] as const;
+
+  for (const [signal, code] of SIGNALS) {
+    test(
+      `${signal} is passed on to the command dek is running, and ends dek as it would have`,
+      async () => {
+        await withTempDir(async (dir) => {
+          const dek = Bun.spawn(["bun", join(helpers, "fake-dek-piped.ts"), dir], {
+            stdout: "ignore",
+            stderr: "ignore",
+          });
+          try {
+            await waitFor(() => existsSync(join(dir, "ready")));
+            dek.kill(signal);
+            expect(await dek.exited).toBe(code);
+            await waitFor(() => existsSync(join(dir, "stopped")));
+            expect(await readFile(join(dir, "stopped"), "utf8")).toBe(signal);
+          } finally {
+            dek.kill("SIGKILL");
+          }
+        });
+      },
+      WAIT_MS * 2,
+    );
+  }
+
+  test(
+    "a Playwright worker told to stop closes its browser before it goes",
+    async () => {
+      for (const [signal, code] of SIGNALS) {
+        await withTempDir(async (dir) => {
+          const worker = Bun.spawn(["bun", join(helpers, "fake-playwright-stuck.ts")], {
+            stdin: new Blob([JSON.stringify({ dir })]),
+            stdout: "ignore",
+            stderr: "ignore",
+          });
+          try {
+            await waitFor(() => existsSync(join(dir, "ready")));
+            expect(existsSync(join(dir, "closed"))).toBe(false);
+            worker.kill(signal);
+            expect(await worker.exited).toBe(code);
+            expect(existsSync(join(dir, "closed"))).toBe(true);
+          } finally {
+            worker.kill("SIGKILL");
+          }
+        });
+      }
+    },
+    WAIT_MS * 2,
+  );
+
+  test("a command stopped at its timeout keeps what it had written by then", async () => {
+    const error = await rejectionOf(
+      runPiped(["sh", "-c", "echo one; echo two; sleep 30"], {
+        label: "the command failed",
+        hint: "",
+        timeoutMs: 300,
+      }),
+    );
+    expect(error).toBeInstanceOf(OverrunError);
+    expect((error as OverrunError).stdout).toBe("one\ntwo\n");
+  });
+
+  test("gives the command the environment it is told to, and nothing of dek's", async () => {
+    const { stdout } = await runPiped(["sh", "-c", 'echo "$ONLY:$HOME"'], {
+      label: "the command failed",
+      hint: "",
+      timeoutMs: WAIT_MS,
+      env: { ONLY: "this", PATH: process.env.PATH ?? "" },
+    });
+    expect(stdout).toBe("this:\n");
   });
 });

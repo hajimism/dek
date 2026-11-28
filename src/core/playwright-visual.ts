@@ -175,13 +175,14 @@ async function printPdf(context: BrowserContext, request: PdfRequest): Promise<D
   for (const [index, picture] of pictures.entries()) {
     await page.evaluate(setSlidePictureInPage, { selector: PDF_SLIDES, index, picture });
   }
-  await page.pdf({
-    path: request.pdfPath,
+  const pdf = await page.pdf({
     width: `${request.viewport.width}px`,
     height: `${request.viewport.height}px`,
     printBackground: true,
     margin: { top: "0", right: "0", bottom: "0", left: "0" },
   });
+  // Put in place whole: a print that fails or is stopped leaves the PDF that was there.
+  replaceFile(request.pdfPath, pdf);
   return {};
 }
 

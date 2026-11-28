@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { playwrightResolved } from "../../src/core/playwright.ts";
 import { DEFAULT_LEAD_MS, type Timeline } from "../../src/core/timeline.ts";
@@ -457,6 +457,50 @@ describe("muxVideo", () => {
             });
           },
         );
+      });
+    },
+  );
+
+  test.serial("leaves the video that was there when ffmpeg fails halfway", async () => {
+    await withTempDir(async (dir) => {
+      const a = join(dir, "a.png");
+      writeFileSync(a, PNG);
+      const out = join(dir, "out.mp4");
+      writeFileSync(out, "the video before");
+      await withEnv(
+        { DEK_FFMPEG: join(import.meta.dir, "../helpers/fake-ffmpeg-partial.ts") },
+        async () => {
+          await expect(
+            muxVideo({
+              frames: [{ path: a, durationMs: 100 }],
+              audioPath: join(dir, "audio.wav"),
+              outPath: out,
+            }),
+          ).rejects.toMatchObject({ name: "DekError", message: "ffmpeg failed" });
+        },
+      );
+      expect(readFileSync(out, "utf8")).toBe("the video before");
+      expect(readdirSync(dir).sort()).toEqual(["a.png", "out.mp4"]);
+    });
+  });
+
+  test.serial(
+    "puts the whole video in place of the one before, and leaves nothing beside it",
+    async () => {
+      await withTempDir(async (dir) => {
+        const a = join(dir, "a.png");
+        writeFileSync(a, PNG);
+        const out = join(dir, "out.mp4");
+        writeFileSync(out, "the video before");
+        await withEnv({ DEK_FFMPEG: join(import.meta.dir, "../helpers/fake-noisy.ts") }, () =>
+          muxVideo({
+            frames: [{ path: a, durationMs: 100 }],
+            audioPath: join(dir, "audio.wav"),
+            outPath: out,
+          }),
+        );
+        expect(readFileSync(out, "utf8")).toBe("ok");
+        expect(readdirSync(dir).sort()).toEqual(["a.png", "out.mp4"]);
       });
     },
   );

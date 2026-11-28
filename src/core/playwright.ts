@@ -13,7 +13,7 @@ import type { PptxSpecPart, SpecPage } from "./pptx-spec-page.ts";
 import type { PptxPageTheme } from "./pptx-theme.ts";
 import { chromiumFailure, launchFailure, runDrawingWorker, type SandboxMode } from "./sandbox.ts";
 import type { MotionBeat, SheetSpec } from "./sheet.ts";
-import { exitWorker, readWorkerRequest, workerCommand } from "./spawn.ts";
+import { closeWhenStopped, exitWorker, readWorkerRequest, workerCommand } from "./spawn.ts";
 import type { Position } from "./step.ts";
 
 /** One slide page to measure; a page that names a `screenshotPath` is shot there too. */
@@ -372,11 +372,15 @@ export async function runPlaywrightWorker<Request, Response>(
       return;
     }
     const { browser, unsandboxed } = launched;
+    // dek stops a worker that overruns, and a dek that is killed stops its worker or leaves it
+    // behind: either way Chromium is closed before the worker goes, not left running without it.
+    const calledOff = closeWhenStopped(() => browser.close());
     try {
       const response = await handle(browser, request);
       const answer = unsandboxed === undefined ? response : { ...response, unsandboxed };
       process.stdout.write(`${JSON.stringify(answer)}\n`);
     } finally {
+      calledOff();
       await browser.close();
     }
   } catch (error) {

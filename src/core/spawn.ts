@@ -35,6 +35,8 @@ type PipedOptions = {
   timeoutMs: number;
   /** Where the command runs; dek's working directory when left out. */
   cwd?: string;
+  /** The command's whole environment, in place of dek's as it is now. */
+  env?: Record<string, string>;
 };
 
 type Piped = {
@@ -45,8 +47,113 @@ type Piped = {
   cutShort?: true;
 };
 
-/** What `runPiped` throws for a command it stopped at its timeout, unlike one that cannot start. */
-export class OverrunError extends DekError {}
+/**
+ * What `runPiped` throws for a command it stopped at its timeout, unlike one that cannot start.
+ * `stdout` is what the command had written by then, for a caller whose command answers line by
+ * line and whose finished lines still count.
+ */
+export class OverrunError extends DekError {
+  stdout = "";
+}
+
+/** The signals that end dek, with the exit code a shell gives a process each one ended. */
+const STOP_SIGNALS = [
+  ["SIGINT", 130],
+  ["SIGTERM", 143],
+  ["SIGHUP", 129],
+] as const;
+
+/** The commands running now, which a signal that ends dek is passed on to. */
+const running = new Set<Bun.Subprocess>();
+let passingOn = false;
+
+/**
+ * Has a signal that ends dek end `proc` too, for as long as it runs. Without this a `dekc` that is
+ * killed leaves its command running: a Playwright worker, with its Chromium, for up to ten minutes.
+ * dek then exits as the signal would have made it, unless something else listens for the signal,
+ * as the dev server does to close first; the exit is then that listener's to make.
+ */
+function stopWithDek(proc: Bun.Subprocess): void {
+  running.add(proc);
+  void proc.exited.finally(() => running.delete(proc));
+  if (passingOn) {
+    return;
+  }
+  passingOn = true;
+  for (const [signal, code] of STOP_SIGNALS) {
+    process.on(signal, () => {
+      for (const child of running) {
+        child.kill(signal);
+      }
+      if (process.listenerCount(signal) === 1) {
+        process.exit(code);
+      }
+    });
+  }
+}
+
+/** How often a worker checks that whoever started it is still there. */
+const PARENT_POLL_MS = 1_000;
+
+/**
+ * The process that started this one, read as the module loads. A parent read later would come too
+ * late: whoever started this can be killed before the next line runs, and the parent read then is
+ * already init, which never goes away.
+ */
+const startedBy = process.ppid;
+
+/**
+ * Call `fn` once this process is no longer under `parent`, the one that started it, which is how
+ * Unix says the parent died: a SIGKILL leaves it no chance to stop its children. A process started
+ * with no parent of its own to lose (already under init) is never orphaned.
+ */
+export function onOrphaned(
+  fn: () => void,
+  options: { parent?: number; ppid?: () => number; intervalMs?: number } = {},
+): () => void {
+  const { parent = startedBy, ppid = () => process.ppid } = options;
+  const timer = setInterval(() => {
+    if (ppid() !== parent) {
+      clearInterval(timer);
+      fn();
+    }
+  }, options.intervalMs ?? PARENT_POLL_MS);
+  timer.unref();
+  return () => clearInterval(timer);
+}
+
+/**
+ * A worker's side of being stopped: on a signal that ends it, or once dek itself is gone, `close`
+ * runs, once, and the worker exits as the signal would have made it, or with 1 when orphaned. A
+ * close that hangs does not keep the worker: it exits `KILL_GRACE_MS` later regardless, which is
+ * when dek's SIGKILL would arrive anyway. Returns what calls it off, for a worker that got to its
+ * own end.
+ */
+export function closeWhenStopped(close: () => Promise<unknown>): () => void {
+  let stopping = false;
+  const stop = (code: number) => {
+    if (stopping) {
+      return;
+    }
+    stopping = true;
+    setTimeout(() => process.exit(code), KILL_GRACE_MS).unref();
+    void close()
+      .catch(() => {})
+      .finally(() => process.exit(code));
+  };
+  const listeners = STOP_SIGNALS.map(([signal, code]) => {
+    const listener = () => stop(code);
+    process.on(signal, listener);
+    return [signal, listener] as const;
+  });
+  const calledOff = onOrphaned(() => stop(1));
+  return () => {
+    for (const [signal, listener] of listeners) {
+      process.off(signal, listener);
+    }
+    calledOff();
+  };
+}
 
 /**
  * Runs `cmd` to its exit with its output piped back. A command that cannot start, or runs past
@@ -59,7 +166,7 @@ export async function runPiped(cmd: string[], options: PipedOptions): Promise<Pi
       ...(options.cwd !== undefined ? { cwd: options.cwd } : {}),
       // The environment as it is now: left out, Bun passes the one dek started with, which holds
       // what a `.env` set before dek took it out (see dropEnvFileVariables).
-      env: process.env,
+      env: options.env ?? process.env,
       stdin: "pipe",
       stdout: "pipe",
       stderr: "pipe",
@@ -67,6 +174,7 @@ export async function runPiped(cmd: string[], options: PipedOptions): Promise<Pi
   } catch (error) {
     throw new DekError(options.label, { hint: options.hint, cause: error });
   }
+  stopWithDek(proc);
   // Read before writing: a command that answers while still reading must not block on a full pipe.
   const output = readOutput(proc);
   const stop = stopAfter(proc, options.timeoutMs);
@@ -90,7 +198,9 @@ export async function runPiped(cmd: string[], options: PipedOptions): Promise<Pi
     stop.clear();
     const { stdout, stderr, cutShort } = await output.drain();
     if (stop.fired()) {
-      throw overrun();
+      const stopped = overrun();
+      stopped.stdout = stdout;
+      throw stopped;
     }
     return { stdout, stderr, exitCode, ...(cutShort ? { cutShort } : {}) };
   } catch (error) {

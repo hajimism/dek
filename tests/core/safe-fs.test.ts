@@ -9,7 +9,9 @@ import {
   outputPath,
   readSourceIfExists,
   removeInside,
+  whileHolding,
   writeInside,
+  writtenBeside,
 } from "../../src/core/safe-fs.ts";
 import { withTempDir } from "../helpers/fs.ts";
 
@@ -260,6 +262,115 @@ describe("removeInside", () => {
       removeInside(link, root, { recursive: true });
       expect(() => lstatSync(link)).toThrow();
       expect(readFileSync(outside, "utf8")).toBe("SECRET");
+    });
+  });
+});
+
+describe("whileHolding", () => {
+  test("loses no change when several processes change one file at once", async () => {
+    await withTempDir(async (root) => {
+      const counter = join(import.meta.dir, "..", "helpers", "fake-counter.ts");
+      const writers = Array.from({ length: 6 }, () =>
+        Bun.spawn(["bun", counter, root, "40"], { stdout: "ignore", stderr: "inherit" }),
+      );
+      expect(await Promise.all(writers.map((writer) => writer.exited))).toEqual([0, 0, 0, 0, 0, 0]);
+      expect(JSON.parse(await readFile(join(root, ".dek", "count.json"), "utf8"))).toEqual({
+        count: 240,
+      });
+      expect(readdirSync(join(root, ".dek"))).toEqual(["count.json"]);
+    });
+  }, 60_000);
+
+  test("takes over from a holder that died, and gives up on one that still runs", async () => {
+    await withTempDir(async (root) => {
+      const path = join(root, ".dek", "marks.json");
+      await mkdir(join(root, ".dek"));
+      const gone = Bun.spawn(["true"]);
+      await gone.exited;
+      await writeFile(`${path}.writing`, `${gone.pid}\n`);
+      expect(whileHolding(path, root, () => "changed")).toBe("changed");
+      expect(readdirSync(join(root, ".dek"))).toEqual([]);
+
+      // This process holds it, as a server in the middle of a change would.
+      await writeFile(`${path}.writing`, `${process.pid}\n`);
+      expect(() => whileHolding(path, root, () => "changed", { tries: 3 })).toThrow(
+        ".dek/marks.json.writing says another dekc is writing this file",
+      );
+      expect(readFileSync(`${path}.writing`, "utf8")).toBe(`${process.pid}\n`);
+    });
+  });
+
+  test("lets go when the change throws", async () => {
+    await withTempDir(async (root) => {
+      const path = join(root, ".dek", "marks.json");
+      expect(() =>
+        whileHolding(path, root, () => {
+          throw new Error("the file does not read");
+        }),
+      ).toThrow("the file does not read");
+      expect(readdirSync(join(root, ".dek"))).toEqual([]);
+    });
+  });
+});
+
+describe("writtenBeside", () => {
+  test("listens for dek's exit once, however many files come and go", async () => {
+    await withTempDir(async (dir) => {
+      const before = process.listenerCount("exit");
+      for (let i = 0; i < 5; i += 1) {
+        writtenBeside(join(dir, `talk-${i}.mp4`)).drop();
+      }
+      expect(process.listenerCount("exit")).toBeLessThanOrEqual(before + 1);
+    });
+  });
+
+  test("gives a new name beside the file with its extension, and puts the whole file in its place", async () => {
+    await withTempDir(async (dir) => {
+      const path = join(dir, "talk.mp4");
+      await writeFile(path, "before");
+      await chmod(path, 0o600);
+      const out = writtenBeside(path);
+      expect(out.temp).toMatch(/\/\.talk\.[0-9a-f]{8}\.tmp\.mp4$/);
+      await writeFile(out.temp, "after");
+      expect(await readFile(path, "utf8")).toBe("before");
+      out.keep();
+      expect(await readFile(path, "utf8")).toBe("after");
+      expect(statSync(path).mode & 0o777).toBe(0o600);
+      expect(readdirSync(dir)).toEqual(["talk.mp4"]);
+    });
+  });
+
+  test("drops what was written, and leaves the file that was there", async () => {
+    await withTempDir(async (dir) => {
+      const path = join(dir, "talk.mp4");
+      await writeFile(path, "before");
+      const out = writtenBeside(path);
+      await writeFile(out.temp, "half");
+      out.drop();
+      expect(await readFile(path, "utf8")).toBe("before");
+      expect(readdirSync(dir)).toEqual(["talk.mp4"]);
+    });
+  });
+
+  test("is removed when dek exits before it is kept or dropped", async () => {
+    await withTempDir(async (dir) => {
+      const script = join(dir, "exit.ts");
+      const safeFs = join(import.meta.dir, "..", "..", "src", "core", "safe-fs.ts");
+      await writeFile(
+        script,
+        `import { writeFileSync } from "node:fs";
+import { removeAtExit, writtenBeside } from ${JSON.stringify(safeFs)};
+const out = writtenBeside(${JSON.stringify(join(dir, "talk.mp4"))});
+writeFileSync(out.temp, "half");
+const forget = removeAtExit(${JSON.stringify(join(dir, "kept"))});
+writeFileSync(${JSON.stringify(join(dir, "kept"))}, "kept");
+forget();
+process.exit(143);
+`,
+      );
+      const run = Bun.spawn(["bun", script], { stdout: "ignore", stderr: "inherit" });
+      expect(await run.exited).toBe(143);
+      expect(readdirSync(dir).sort()).toEqual(["exit.ts", "kept"]);
     });
   });
 });

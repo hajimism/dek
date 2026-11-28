@@ -19,7 +19,7 @@ declare module "playwright" {
     }): Promise<Buffer>;
     addScriptTag(options: { content: string }): Promise<unknown>;
     pdf(options: {
-      path: string;
+      path?: string;
       width?: string;
       height?: string;
       printBackground?: boolean;

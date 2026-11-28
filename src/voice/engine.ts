@@ -1,4 +1,6 @@
+import { z } from "zod";
 import { DekError } from "../core/error.ts";
+import { formatZodIssues } from "../core/zod.ts";
 
 export type VoiceSpeaker = {
   name: string;
@@ -16,6 +18,45 @@ export type AudioQuery = {
   outputSamplingRate: number;
   kana?: string;
 };
+
+/**
+ * What dek reads of an engine's answers. An engine says more than these name, and an audio query
+ * goes back to it whole, so every object keeps the fields it came with.
+ */
+const SpeakersAnswer = z.array(
+  z.looseObject({
+    name: z.string(),
+    styles: z.array(z.looseObject({ name: z.string(), id: z.number() })),
+  }),
+);
+const Length = z.number().nullish();
+const AudioQueryAnswer = z.looseObject({
+  accent_phrases: z.array(
+    z.looseObject({
+      moras: z.array(z.looseObject({ consonant_length: Length, vowel_length: Length })),
+      pause_mora: z.looseObject({ vowel_length: Length }).nullish(),
+    }),
+  ),
+  speedScale: z.number(),
+  prePhonemeLength: z.number(),
+  postPhonemeLength: z.number(),
+  outputSamplingRate: z.number(),
+  kana: z.string().nullish(),
+});
+
+/** The answer as JSON of the shape `schema` has, or an error that says where it is not. */
+async function readAnswer<T>(res: Response, schema: z.ZodType): Promise<T> {
+  const parsed = schema.safeParse(await res.json().catch(() => undefined));
+  if (!parsed.success) {
+    throw new DekError(
+      `voice engine answered ${new URL(res.url).pathname} with what dek does not read: ${formatZodIssues(parsed.error)}`,
+      {
+        hint: "check that the engine speaks VOICEVOX's API, and that DEK_VOICE_URL names the engine",
+      },
+    );
+  }
+  return parsed.data as T;
+}
 
 const ENGINE_PORTS: Record<string, number> = {
   voicevox: 50021,
@@ -55,11 +96,8 @@ export async function fetchSpeakers(
   baseUrl: string,
   options: EngineOptions = {},
 ): Promise<VoiceSpeaker[]> {
-  return engineFetch(
-    baseUrl,
-    "/speakers",
-    options.timeoutMs ?? PROBE_TIMEOUT_MS,
-    (res) => res.json() as Promise<VoiceSpeaker[]>,
+  return engineFetch(baseUrl, "/speakers", options.timeoutMs ?? PROBE_TIMEOUT_MS, (res) =>
+    readAnswer<VoiceSpeaker[]>(res, SpeakersAnswer),
   );
 }
 
@@ -86,7 +124,7 @@ export async function fetchAudioQuery(
     baseUrl,
     `/audio_query?text=${encodeURIComponent(text)}&speaker=${speaker}`,
     options.timeoutMs ?? QUERY_TIMEOUT_MS,
-    (res) => res.json() as Promise<AudioQuery>,
+    (res) => readAnswer<AudioQuery>(res, AudioQueryAnswer),
     { method: "POST" },
   );
 }
@@ -216,13 +254,20 @@ async function engineFetch<T>(
     });
   let res: Response;
   try {
+    // A redirect is not followed: the engine is asked where it was said to be, and the sentence
+    // to speak goes nowhere else.
     // biome-ignore lint/style/noRestrictedGlobals: signal, an AbortSignal.timeout, bounds the request and read(res).
-    res = await fetch(`${baseUrl}${path}`, { ...init, signal });
+    res = await fetch(`${baseUrl}${path}`, { ...init, signal, redirect: "manual" });
   } catch {
     if (signal.aborted) {
       throw timedOut();
     }
     throw engineMissingError(engineNameForUrl(baseUrl) ?? "voice engine", baseUrl);
+  }
+  if (res.status >= 300 && res.status < 400) {
+    throw new DekError(`voice engine sent ${path.split("?")[0]} elsewhere, with a ${res.status}`, {
+      hint: `name the engine where it answers, not where it redirects from: ${res.headers.get("location") ?? "the answer names no place"}`,
+    });
   }
   if (!res.ok) {
     throw new DekError(`voice engine returned ${res.status} for ${path}`, {
