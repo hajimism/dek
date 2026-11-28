@@ -1,10 +1,23 @@
 // The deck's stores against D1 and R2: what the rules in tests/unit/deck.test.ts decide, wired to
 // the rows and files they read and write.
 
-import { grants, likes, mutes, publicComments, renames, replies, threads, versions } from "@schema";
+import {
+  decks,
+  grants,
+  likes,
+  mutes,
+  publicComments,
+  renames,
+  replies,
+  threads,
+  versions,
+} from "@schema";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { db, eq, sql } from "void/db";
+import { sharePatch } from "../../src/model/deck/deck.ts";
 import { DECK_ROWS } from "../../src/model/deck/deletion.ts";
+import { grantsNaming } from "../../src/model/deck/grant/grant.ts";
+import { grantsAmong, grantsOf, share } from "../../src/model/deck/grant/store.server.ts";
 import {
   accessKey,
   deckPrefix,
@@ -13,14 +26,23 @@ import {
 } from "../../src/model/deck/serving/origin.ts";
 import type { DeckAccess } from "../../src/model/deck/serving/type.ts";
 import {
+  createDeck,
   deckById,
   deleteDeck,
+  ownDeckStatuses,
+  recentPublicDecks,
   updateDeck,
   visibleDeck,
 } from "../../src/model/deck/store.server.ts";
-import { deleteVersionsBelow } from "../../src/model/deck/version/store.server.ts";
+import {
+  briefsOf,
+  currentVersionOf,
+  deleteVersionsBelow,
+} from "../../src/model/deck/version/store.server.ts";
+import { briefOf, coverOf } from "../../src/model/deck/version/version.ts";
+import { slideMapOf } from "../unit/slide-map.ts";
 import { env } from "./env.ts";
-import { owner, publishedDeck, stranger, versionRow } from "./fixtures.ts";
+import { contextOf, owner, publishedDeck, stranger, versionRow } from "./fixtures.ts";
 
 async function accessFile(deckId: string): Promise<DeckAccess | null> {
   return (await (await env.STORAGE.get(accessKey(deckId)))?.json<DeckAccess>()) ?? null;
@@ -127,6 +149,184 @@ describe("who a deck opens to", () => {
   });
 });
 
+describe("what lists read of a deck", () => {
+  /** Make `deck`'s current version one of three slides, the last two with pictures. */
+  async function threeSlides(deck: { id: string }): Promise<void> {
+    await db
+      .update(versions)
+      .set({
+        slideMap: JSON.stringify(
+          slideMapOf([
+            ["intro", ["We start here."]],
+            ["middle", ["Then this."]],
+            ["end", ["Thanks."]],
+          ]),
+        ),
+        files: JSON.stringify({ full: "f" }),
+        shots: JSON.stringify({ end: "e", middle: "m" }),
+      })
+      .where(eq(versions.deckId, deck.id));
+  }
+
+  it("reads of each current version what the whole version gives, in the slides' order", async () => {
+    const one = await publishedDeck();
+    const three = await publishedDeck();
+    await threeSlides(three);
+    const unpublished = await createDeck(owner, "not-yet", "Not yet");
+
+    const briefs = await briefsOf([one.id, three.id, unpublished.id, "d_nowhere"]);
+
+    expect([...briefs.keys()].sort()).toEqual([one.id, three.id].sort());
+    for (const deck of [one, three]) {
+      const whole = await currentVersionOf(deck);
+      expect(briefs.get(deck.id)).toEqual(whole && briefOf(whole));
+    }
+    const brief = briefs.get(three.id);
+    expect(brief?.slugs).toEqual(["intro", "middle", "end"]);
+    expect(brief && coverOf(three.id, brief)).toBe(`/i/${three.id}/1/s-middle`);
+  });
+
+  it("reads the version the deck is on, not one below or above it", async () => {
+    const deck = await publishedDeck();
+    await db.insert(versions).values({ ...versionRow(deck.id, 2), files: '{"cover":"c"}' });
+    expect((await briefsOf([deck.id])).get(deck.id)).toMatchObject({ n: 1, files: {} });
+    await db.update(decks).set({ currentVersion: 2 }).where(eq(decks.id, deck.id));
+    expect((await briefsOf([deck.id])).get(deck.id)).toMatchObject({ n: 2, files: { cover: "c" } });
+  });
+
+  it("reads more decks than one statement binds", async () => {
+    const made = [];
+    for (let i = 0; i < 95; i += 1) {
+      const deck = await createDeck(owner, `many-${i}`, "Many");
+      await db.insert(versions).values(versionRow(deck.id, 1));
+      await db.update(decks).set({ currentVersion: 1 }).where(eq(decks.id, deck.id));
+      made.push(deck.id);
+    }
+    expect((await briefsOf(made)).size).toBe(95);
+  });
+
+  it("counts among the newest public decks only those with a version", async () => {
+    const old = await publishedDeck({ visibility: "public" });
+    const unpublished = await createDeck(owner, "not-yet", "Not yet");
+    await updateDeck(unpublished, { visibility: "public" });
+    await publishedDeck({ visibility: "link" });
+
+    expect((await recentPublicDecks(1)).map((deck) => deck.id)).toEqual([old.id]);
+  });
+
+  it("tells the CLI of every deck its owner has, with its current files", async () => {
+    const published = await publishedDeck();
+    await db
+      .update(versions)
+      .set({ files: JSON.stringify({ full: "f" }) })
+      .where(eq(versions.deckId, published.id));
+    const unpublished = await createDeck(owner, "not-yet", "Not yet");
+
+    const statuses = await ownDeckStatuses(owner);
+
+    expect(statuses.map((status) => status.id).sort()).toEqual(
+      [published.id, unpublished.id].sort(),
+    );
+    expect(statuses.find((status) => status.id === published.id)).toMatchObject({
+      owner: owner.handle,
+      current: 1,
+      files: { full: "f" },
+    });
+    expect(statuses.find((status) => status.id === unpublished.id)).toMatchObject({
+      current: null,
+      files: {},
+    });
+    expect(await ownDeckStatuses(stranger)).toEqual([]);
+  });
+});
+
+describe("the grants of several people", () => {
+  it("reads together what each would be given alone, by account or by a verified address", async () => {
+    const deck = await publishedDeck();
+    const other = await publishedDeck();
+    const unverified = { ...stranger, id: "u3", email: "kato@example.com", emailVerified: false };
+    await db.insert(grants).values([
+      { id: "g_owner", deckId: deck.id, userId: owner.id, role: "comment" },
+      { id: "g_mail", deckId: deck.id, email: stranger.email, role: "view" },
+      { id: "g_both", deckId: deck.id, userId: stranger.id, role: "comment", side: "team" },
+      { id: "g_unverified", deckId: deck.id, email: unverified.email, role: "view" },
+      { id: "g_other", deckId: other.id, userId: stranger.id, role: "view" },
+    ]);
+
+    const rows = await grantsAmong(deck.id, [owner, stranger, unverified]);
+
+    expect(rows.map((row) => row.id).sort()).toEqual(["g_both", "g_mail", "g_owner"]);
+    for (const person of [owner, stranger, unverified]) {
+      expect(
+        grantsNaming(rows, person)
+          .map((row) => row.id)
+          .sort(),
+      ).toEqual((await grantsOf(deck.id, person)).map((row) => row.id).sort());
+    }
+    expect(grantsNaming(rows, unverified)).toEqual([]);
+    expect(await grantsAmong(deck.id, [])).toEqual([]);
+  });
+});
+
+describe("sharing a deck", () => {
+  it("shares it once with each person, changes a share in place, and never a deleted deck", async () => {
+    const c = contextOf();
+    const deck = await publishedDeck();
+    const first = await share(c, deck, { handle: stranger.handle });
+    expect(first).toMatchObject({
+      grant: { who: stranger.handle, role: "view", side: "guest" },
+      invite: { to: stranger.email, byEmail: false },
+    });
+    const again = await share(c, deck, { handle: stranger.handle }, "comment", "team");
+    expect(again).toMatchObject({
+      grant: { id: first.grant.id, role: "comment", side: "team" },
+      invite: null,
+    });
+    const kept = await share(c, deck, { handle: stranger.handle });
+    expect(kept.grant).toMatchObject({ id: first.grant.id, role: "comment", side: "team" });
+    const byMail = await share(c, deck, { email: "kato@example.com" }, "comment");
+    expect(byMail).toMatchObject({
+      grant: { who: "kato@example.com", role: "comment" },
+      invite: { to: "kato@example.com", byEmail: true },
+    });
+    expect(await db.select().from(grants).all()).toHaveLength(2);
+
+    await deleteDeck(deck);
+    await expect(share(c, deck, { email: "late@example.com" })).rejects.toMatchObject({
+      status: 404,
+    });
+    expect(await db.select().from(grants).all()).toEqual([]);
+  });
+});
+
+describe("link keys", () => {
+  it("keeps the key the first of two requests gave a deck made link at once", async () => {
+    const deck = await publishedDeck();
+    const [one, two] = [
+      sharePatch(deck, { visibility: "link" }),
+      sharePatch(deck, { visibility: "link" }),
+    ];
+    expect(one.firstLinkKey).not.toBe(two.firstLinkKey);
+
+    const first = await updateDeck(deck, one);
+    const second = await updateDeck(deck, two);
+
+    expect(first.linkKey).toBe(one.firstLinkKey);
+    expect(second.linkKey).toBe(one.firstLinkKey);
+    expect(second.visibility).toBe("link");
+  });
+
+  it("replaces the key when a new link is asked for", async () => {
+    const deck = await updateDeck(
+      await publishedDeck(),
+      sharePatch({ linkKey: null }, { visibility: "link" }),
+    );
+    const renewed = await updateDeck(deck, sharePatch(deck, { newLink: true }));
+    expect(renewed.linkKey).toMatch(/^[0-9a-z]{26}$/);
+    expect(renewed.linkKey).not.toBe(deck.linkKey);
+  });
+});
+
 describe("deleting a deck", () => {
   /** A row in every table DECK_ROWS names, for `deckId`. */
   async function fill(deckId: string): Promise<void> {
@@ -187,6 +387,23 @@ describe("deleting a deck", () => {
     expect((await env.STORAGE.list({ prefix: deckPrefix(gone.id) })).objects).toEqual([]);
     expect(Object.values(await rowsOf(kept.id)).every((n) => n > 0)).toBe(true);
     expect(await accessFile(kept.id)).toMatchObject({ visibility: "public" });
+  });
+
+  it("puts the access file back when the rows do not go", async () => {
+    const deck = await publishedDeck({ visibility: "public" });
+    await fill(deck.id);
+    // D1 refuses the last statement of the batch, so it takes back the ones before it.
+    await db.run(
+      sql`create trigger decks_stay before delete on decks begin select raise(abort, 'D1 is down'); end`,
+    );
+    try {
+      await expect(deleteDeck(deck)).rejects.toThrow("D1 is down");
+    } finally {
+      await db.run(sql`drop trigger decks_stay`);
+    }
+
+    expect(Object.values(await rowsOf(deck.id)).every((n) => n > 0)).toBe(true);
+    expect(await accessFile(deck.id)).toMatchObject({ visibility: "public", current: 1 });
   });
 });
 

@@ -23,3 +23,19 @@ export type Version = Omit<VersionRow, "slideMap" | "files" | "shots" | "changed
   shots: z.infer<typeof ShotHashes>;
   changed: z.infer<typeof ChangedSlugs>;
 };
+
+/**
+ * What a list reads of a version, without its scripts: how many slides it has, and what `coverOf`
+ * picks its picture from.
+ */
+export type VersionBrief = {
+  n: number;
+  slides: number;
+  files: z.infer<typeof FileHashes>;
+  shots: z.infer<typeof ShotHashes>;
+  /** The slugs of its slides, in the deck's order. */
+  slugs: readonly string[];
+};
+
+/** The slugs of a version's slides in order, as D1 gathers them into one JSON array. */
+export const SlideSlugs = z.array(z.string());

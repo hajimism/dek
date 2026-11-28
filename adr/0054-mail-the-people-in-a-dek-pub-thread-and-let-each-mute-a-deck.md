@@ -6,6 +6,8 @@ Date: 2026-11-13
 
 Accepted
 
+Amended by [114. Read dek.pub's cards from one query over the current versions, and leave its lists whole](0114-read-dek-pub-s-cards-from-one-query-over-the-current-versions-and-leave-its-lists-whole.md)
+
 ## Context
 
 In a review, a comment matters to someone who is not on the page when it is written: the owner learns of the client's question, and the client learns of the answer. dek.pub can send mail now (ADR 53).

@@ -15,6 +15,18 @@ export function granteeOf(who: string): Grantee | null {
   return isHandle(name) ? { handle: name } : null;
 }
 
+/**
+ * Of a deck's grants, those that name `person`: by account, or by an address they have verified,
+ * which a grant keeps in lower case.
+ */
+export function grantsNaming<G extends { userId: string | null; email: string | null }>(
+  rows: readonly G[],
+  person: { id: string; email: string; emailVerified: boolean },
+): G[] {
+  const email = person.emailVerified ? person.email.toLowerCase() : null;
+  return rows.filter((row) => row.userId === person.id || (email !== null && row.email === email));
+}
+
 /** Of the grants one person holds on a deck, the one that allows more counts. */
 export function strongestRole(roles: readonly GrantRole[]): GrantRole | null {
   if (roles.includes("comment")) {

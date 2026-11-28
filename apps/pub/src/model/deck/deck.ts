@@ -42,12 +42,18 @@ export function withLinkKey(href: string, key: string | null): string {
 /**
  * The columns a share request changes: its settings, and a new link key when it asks for one or
  * makes the deck `link` for the first time. A key outlives a change to another visibility, so the
- * URL given out before opens again when the deck is `link` again.
+ * URL given out before opens again when the deck is `link` again. A key asked for replaces the
+ * deck's; one made because the deck had none as it was read is its `firstLinkKey`, which the row
+ * takes only if it still has none, so another request that got there first keeps the key it made.
  */
 export function sharePatch(deck: Pick<Deck, "linkKey">, request: ShareRequest): DeckPatch {
   const { newLink, ...settings } = request;
-  const needsKey = newLink === true || (settings.visibility === "link" && deck.linkKey === null);
-  return needsKey ? { ...settings, linkKey: newLinkKey() } : settings;
+  if (newLink === true) {
+    return { ...settings, linkKey: newLinkKey() };
+  }
+  return settings.visibility === "link" && deck.linkKey === null
+    ? { ...settings, firstLinkKey: newLinkKey() }
+    : settings;
 }
 
 /** The talk a setting names as `@handle/slug`, else null. */

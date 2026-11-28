@@ -4,7 +4,7 @@
 // made on. Once it is, every version below it goes.
 
 import { decks, renames, versions } from "@schema";
-import { and, asc, db, eq, isNull, lt, sql } from "void/db";
+import { and, asc, db, eq, inArray, isNull, lt, sql } from "void/db";
 import { storage } from "void/storage";
 import {
   type Rename,
@@ -12,12 +12,14 @@ import {
   type VersionManifest,
 } from "../../../../../../src/pub/protocol.ts";
 import { ApiError } from "../../../common/api-error.ts";
-import { now } from "../../../common/db.server.ts";
+import { chunks, IDS_PER_QUERY } from "../../../common/chunks.ts";
+import { now, rowFields } from "../../../common/db.server.ts";
+import { readJson } from "../../../common/json.ts";
 import { versionKey, versionsPrefix } from "../serving/origin.ts";
 import { syncAccess } from "../sync-access.server.ts";
 import type { Deck } from "../type.ts";
-import type { RenameRow, Version } from "./type.ts";
-import { keysBelow, minutesOf, versionOf } from "./version.ts";
+import { FileHashes, type RenameRow, type Version, type VersionBrief } from "./type.ts";
+import { briefOfRow, keysBelow, minutesOf, versionOf } from "./version.ts";
 
 export async function findVersion(deckId: string, n: number): Promise<Version | null> {
   const row = await db
@@ -33,6 +35,55 @@ export async function currentVersionOf(
   deck: Pick<Deck, "id" | "currentVersion">,
 ): Promise<Version | null> {
   return deck.currentVersion === null ? null : findVersion(deck.id, deck.currentVersion);
+}
+
+/** The version each of these decks is on now: `versions` joined to the row that names it. */
+const isCurrent = and(eq(decks.id, versions.deckId), eq(decks.currentVersion, versions.n));
+
+/** The slugs of a version's slides in order, as one JSON array, read out of its slide map in D1. */
+const slugsInOrder = sql<string>`(select json_group_array(slug) from (select json_extract(value, '$.slug') as slug from json_each(${versions.slideMap}, '$.slides') order by key))`;
+
+/**
+ * What a list shows of each deck's current version, by deck ID: one query for every ninety decks,
+ * which reads the count and the slugs out of the slide map in D1 and never sends a script. A deck
+ * with no version has no entry.
+ */
+export async function briefsOf(deckIds: readonly string[]): Promise<Map<string, VersionBrief>> {
+  const parts = await Promise.all(
+    chunks(deckIds, IDS_PER_QUERY).map((ids) =>
+      db
+        .select({
+          deckId: versions.deckId,
+          n: versions.n,
+          slides: sql<number>`json_array_length(${versions.slideMap}, '$.slides')`,
+          files: versions.files,
+          shots: versions.shots,
+          slugs: slugsInOrder,
+        })
+        .from(versions)
+        .innerJoin(decks, isCurrent)
+        .where(inArray(versions.deckId, ids))
+        .all(),
+    ),
+  );
+  return new Map(parts.flat().map((row) => [row.deckId, briefOfRow(row)]));
+}
+
+/** The hashes of the files of each deck's current version, by deck ID, as `briefsOf` reads them. */
+export async function currentFilesOf(
+  deckIds: readonly string[],
+): Promise<Map<string, Version["files"]>> {
+  const parts = await Promise.all(
+    chunks(deckIds, IDS_PER_QUERY).map((ids) =>
+      db
+        .select({ deckId: versions.deckId, files: versions.files })
+        .from(versions)
+        .innerJoin(decks, isCurrent)
+        .where(inArray(versions.deckId, ids))
+        .all(),
+    ),
+  );
+  return new Map(parts.flat().map((row) => [row.deckId, readJson(FileHashes, row.files)]));
 }
 
 /** Every rename the deck's versions arrived with, in the order they were made. */
@@ -112,17 +163,9 @@ export async function recordVersion(
     eq(decks.id, deckId),
     base === null ? isNull(decks.currentVersion) : eq(decks.currentVersion, base),
   );
-  // A row to insert, as a SELECT that yields it only while the deck is still on `base`; its fields
-  // are in the order of the table's columns, as an INSERT … SELECT takes them.
+  // A row to insert, as a SELECT that yields it only while the deck is still on `base`.
   const whileOnBase = <Row extends Record<string, unknown>>(row: Row) =>
-    db
-      .select(
-        Object.fromEntries(
-          Object.entries(row).map(([key, value]) => [key, sql`${value}`.as(key)]),
-        ) as { [Key in keyof Row]: ReturnType<ReturnType<typeof sql<Row[Key]>>["as"]> },
-      )
-      .from(decks)
-      .where(onBase);
+    db.select(rowFields(row)).from(decks).where(onBase);
   const [, ...rest] = await db.batch([
     db.insert(versions).select(
       whileOnBase({

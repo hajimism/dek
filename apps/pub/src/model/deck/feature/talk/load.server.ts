@@ -20,7 +20,7 @@ import { canPostPublic } from "../../public-comment/access.ts";
 import { publicCommentsOf } from "../../public-comment/store.server.ts";
 import { deckBySlug, requestKey, standingWith } from "../../store.server.ts";
 import { currentVersionOf } from "../../version/store.server.ts";
-import { coverOf, slidePicture } from "../../version/version.ts";
+import { briefOf, coverOf, slidePicture } from "../../version/version.ts";
 import { frameOf } from "./frame.server.ts";
 import type { Talk } from "./type.ts";
 
@@ -49,7 +49,7 @@ export async function loadTalk(
   const readsComments = canReadComments(deck, person, role);
   const open = opensWithoutGrant(deck);
   const key = linkKeyOf(deck);
-  const picture = coverOf(deck.id, version);
+  const picture = coverOf(deck.id, briefOf(version));
 
   const [viewer, comments, muted, publicComments, likes, more] = await Promise.all([
     frameOf(deck, n),

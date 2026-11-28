@@ -6,9 +6,9 @@ import { handleOf } from "../person/profile-path.ts";
 import { peopleById, personByHandle } from "../person/store.server.ts";
 import type { Person } from "../person/type.ts";
 import { talkNamed } from "./deck.ts";
-import { deckCount, decksOf, recentPublicDecks } from "./store.server.ts";
+import { deckBySlug, deckCount, decksOf, recentPublicDecks } from "./store.server.ts";
 import type { Deck, TalkCard } from "./type.ts";
-import { currentVersionOf } from "./version/store.server.ts";
+import { briefsOf } from "./version/store.server.ts";
 import { coverOf } from "./version/version.ts";
 
 async function cardsOf(
@@ -22,12 +22,12 @@ async function cardsOf(
       c,
       rows.map((row) => row.ownerId),
     ));
-  const versions = await Promise.all(
-    rows.map((row) => (people.has(row.ownerId) ? currentVersionOf(row) : null)),
+  const versions = await briefsOf(
+    rows.filter((row) => people.has(row.ownerId)).map((row) => row.id),
   );
-  return rows.flatMap((row, i) => {
+  return rows.flatMap((row) => {
     const owner = people.get(row.ownerId);
-    const version = versions[i];
+    const version = versions.get(row.id);
     if (!owner || !version) {
       return [];
     }
@@ -37,7 +37,7 @@ async function cardsOf(
         title: row.title,
         event: row.event,
         date: row.talkDate,
-        slides: version.slideMap.slides.length,
+        slides: version.slides,
         visibility: row.visibility,
         picture: coverOf(row.id, version),
         owner: profileOf(owner),
@@ -76,6 +76,9 @@ export async function featuredTalk(c: Context, name: string): Promise<TalkCard |
   if (!named || !person) {
     return null;
   }
-  const cards = await talksBy(c, person, { publicOnly: true });
-  return cards.find((card) => card.slug === named.slug) ?? null;
+  const deck = await deckBySlug(person.id, named.slug);
+  if (deck?.visibility !== "public") {
+    return null;
+  }
+  return (await cardsOf(c, [deck], new Map([[person.id, person]])))[0] ?? null;
 }
