@@ -55,7 +55,7 @@ my-talks/
 ├── package.json        # init が作成。dek のバージョンを固定する
 ├── dek.toml            # プロジェクト設定。既定値を変えるまでは空
 ├── AGENTS.md           # AI エージェント向け規約。sync のたびに更新される
-├── .gitignore          # dist/ .cache/ .dek/server.json node_modules/ refs/
+├── .gitignore          # dist/ .cache/ node_modules/ refs/ と、.dek/ のうち dek が手元だけで使うもの
 ├── .rumdl.toml         # script.md 用の Markdown ルール
 ├── theme.css           # 新しいデッキの出発点になるテンプレート
 ├── tsconfig.json       # スライドスクリプト用のエディタ設定

@@ -5,7 +5,7 @@ A build system for talks, written in TypeScript on Bun. This file is for working
 ## Layout
 
 - `src/`: the CLI (`src/cli.ts`, `src/cli/`), the build and lint core (`src/core/`), the in-deck runtime, the theme, the dev server, video, and voice.
-- `tests/`: `bun test`.
+- `tests/`: the suite, run with `bun run test`.
 - `docs/`: the VitePress site, in English and in Japanese under `docs/ja/`.
 - `sample/`: sample decks, built from this checkout.
 - `adr/`: decision records.
@@ -35,4 +35,4 @@ Fill every section. Never rewrite an accepted ADR to change the decision; supers
 
 ## Before you report work as done
 
-Run what CI runs, listed in [CONTRIBUTING.md](CONTRIBUTING.md): `bunx biome ci .`, `bun run typecheck`, `bun run knip`, `bun test`, and `bun run docs:build` when docs or samples changed. When `apps/pub/` or `src/pub/` changed, also run, from `apps/pub/`: `bun run check`, `bun run test`, `bun run test:serve`, `bun run build`, and `bun run test:e2e` (see `apps/pub/AGENTS.md`).
+Run what CI runs, listed in [CONTRIBUTING.md](CONTRIBUTING.md): `bunx biome ci .`, `bun run typecheck`, `bun run typecheck:tools`, `bun run knip`, `bun run test`, which is `bun test --parallel=4 --timeout=20000`, and `bun run docs:build` when docs or samples changed. When `apps/pub/` or `src/pub/` changed, also run, from `apps/pub/`: `bun run check`, `bun run check:serve`, `bun run test`, `bun run test:serve`, `bun run build`, and `bun run test:e2e` (see `apps/pub/AGENTS.md`).

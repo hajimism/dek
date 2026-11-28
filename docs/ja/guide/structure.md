@@ -11,7 +11,7 @@ description: '1 つのプロジェクトに複数のデッキを置く。テー�
 ```
 my-talks/                       # プロジェクト（dekc init）
 ├── dek.toml                    # 新しいデッキの初期値：クラス数上限、話速、音声設定
-├── .gitignore                  # dist/ .cache/ .dek/server.json refs/
+├── .gitignore                  # dist/ .cache/ node_modules/ refs/ と .dek/ の server.json・marks.json・annotations.json
 ├── .rumdl.toml                 # script.md 用の Markdown ルール
 ├── theme.css                   # 新しいデッキの出発点になるテンプレート
 ├── AGENTS.md                   # エージェント向け規約（dek が更新するのは印の付いたブロックだけ）

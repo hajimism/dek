@@ -1,0 +1,13 @@
+{
+  // The programs beside the package that `tsconfig.json` leaves out, since it ships and names only
+  // what ships with it: the repository's scripts, and dek.pub's end-to-end run and its scripts,
+  // which are Bun programs that import dek's own source. `bun run typecheck:tools` checks them.
+  "extends": "./tsconfig.json",
+  "include": [
+    "scripts",
+    "apps/pub/tests/e2e",
+    "apps/pub/scripts",
+    "src/runtime/slide.d.ts",
+    "src/runtime/window.ts"
+  ]
+}

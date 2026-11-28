@@ -382,7 +382,9 @@ function assertComparable(doc: Doc): void {
     for (const keyword of ["anyOf", "oneOf"]) {
       const options = schema[keyword];
       if (Array.isArray(options)) {
-        options.forEach((option, i) => walk(option, pointer(path, keyword, String(i))));
+        for (const [i, option] of options.entries()) {
+          walk(option, pointer(path, keyword, String(i)));
+        }
       }
     }
     for (const keyword of ["items", "additionalProperties", "propertyNames"]) {

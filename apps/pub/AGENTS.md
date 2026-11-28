@@ -35,6 +35,7 @@ The dek.pub server: a Void app (Svelte 5, on Cloudflare Workers) and, in `serve/
 bun run setup        # .env from dev.env, Void's types
 bun run dev          # http://localhost:5173, decks on d-<id>.localhost:5173; refuses to start if 5173 is taken
 bun run check        # svelte-check with TypeScript 6
+bun run check:serve  # the serve Worker's own tsconfig
 bun run test         # unit tests in Node, the stores against D1 and R2 in workerd, components in Chromium
 bun run test:serve   # the serve Worker, in workerd
 bun run test:e2e     # the whole round trip, dekc against vp dev

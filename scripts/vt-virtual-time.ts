@@ -45,7 +45,7 @@ async function main(): Promise<void> {
   const started = Date.now();
   await page.evaluate("window.runVt()");
   await session.send("Emulation.setVirtualTimePolicy", {
-    policy: "pauseIfNetworkFetchesComplete",
+    policy: "pauseIfNetworkFetchesPending",
     budget: 500,
   });
   const elapsed = Date.now() - started;

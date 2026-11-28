@@ -21,6 +21,9 @@ my-talks/
 │   ├── owner/repo/deck/
 │   └── file/deck/                 # pack の実体。packs/ から再展開する
 ├── packs/                         # コミット対象。dekc ref で固定した pack
+├── plugins/                       # 任意。プロジェクト独自のプラグイン
+│   └── my-plugin/
+│       └── plugin.json
 ├── decks/
 │   └── 2026-04-vite/
 │       ├── script.md
@@ -35,6 +38,7 @@ my-talks/
 │       │   ├── 2026-04-vite.html
 │       │   ├── 2026-04-vite.png
 │       │   ├── 2026-04-vite.pdf
+│       │   ├── 2026-04-vite.pptx
 │       │   ├── 2026-04-vite.mp4
 │       │   ├── 2026-04-vite.vtt
 │       │   ├── 2026-04-vite.chapters.txt
@@ -42,10 +46,14 @@ my-talks/
 │       └── .cache/
 │           ├── voice/
 │           ├── video/
-│           └── shots/
+│           ├── shots/
+│           └── pptx/              # dekc pptx spec の出力。deck.pptx.json・spec.json・parts
 └── .dek/
     ├── schema.json
     ├── slide.d.ts
+    ├── renames.json               # コミット対象。dekc mv が改名した id の記録
+    ├── marks.json                 # gitignore 対象。リハーサル中に付けた印
+    ├── annotations.json           # gitignore 対象。注釈モードで書いたメモ
     ├── server.json                # プロジェクト全体の開発サーバー起動中のみ存在
     └── servers/                   # dek が .gitignore を置き、フォルダごと無視する
         └── 2026-04-vite.json      # 該当デッキ専用の開発サーバー起動中のみ存在
