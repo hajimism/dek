@@ -312,6 +312,78 @@ describe("parseVisualResponse", () => {
   });
 });
 
+describe("a PPTX worker's answer", () => {
+  const paint = { color: [0, 0, 0], alpha: 1 };
+  const run = { text: "Hi", size: 24, alpha: 1, letterSpacing: 0, color: [0, 0, 0] };
+  const paragraph = {
+    align: "left",
+    lineHeight: 30,
+    spaceBefore: 0,
+    marginLeft: 0,
+    marginRight: 0,
+    indent: 0,
+    runs: [run],
+  };
+  const text = {
+    inset: { left: 0, top: 0, right: 0, bottom: 0 },
+    wrap: true,
+    paragraphs: [paragraph],
+  };
+  const shape = { kind: "shape", x: 0, y: 0, width: 10, height: 10, radius: 0, layers: [] };
+  const slide = (extra: object) => ({ slug: "intro", description: "", layers: [], ...extra });
+  const read = (extra: object) =>
+    parseVisualResponse(JSON.stringify({ slides: [slide(extra)] }), "pptx");
+  const layer = (extra: object) => read({ layers: [{ ...shape, ...extra }] });
+
+  test("is read with every field the plan sets, each in its shape", () => {
+    expect(
+      layer({
+        fill: paint,
+        outline: { width: 2, paint, dash: "dot" },
+        shadow: { x: 0, y: 4, blur: 8, paint },
+        rotate: 12,
+        text: { ...text, paragraphs: [{ ...paragraph, bullet: { char: "•" } }] },
+      }),
+    ).not.toBeNull();
+    expect(
+      read({
+        theme: {
+          colors: { fg: [0, 0, 0] },
+          fonts: { title: { family: "Inter", latin: "Inter", ea: "Noto Sans JP" } },
+        },
+        outline: { tag: "section" },
+        parts: [{ node: 3, png: "/p.png", pseudo: "before" }],
+      }),
+    ).not.toBeNull();
+  });
+
+  test("is refused when a field a slide is built from is not what the plan sets", () => {
+    for (const wrong of [
+      { outline: { width: "2", paint } },
+      { outline: { width: 2, paint, dash: "wavy" } },
+      { shadow: { x: 0, y: 4, paint } },
+      { rotate: "12" },
+      { text: { ...text, wrap: "yes" } },
+      { text: { ...text, inset: { left: 0 } } },
+      { text: { ...text, paragraphs: [{ ...paragraph, align: "start" }] } },
+      { text: { ...text, paragraphs: [{ ...paragraph, indent: undefined }] } },
+      { text: { ...text, paragraphs: [{ ...paragraph, bullet: { image: "x" } }] } },
+    ]) {
+      expect(layer(wrong), JSON.stringify(wrong)).toBeNull();
+    }
+    for (const wrong of [
+      { theme: [] },
+      { theme: { colors: { fg: "black" }, fonts: {} } },
+      { theme: { colors: {}, fonts: { title: { family: "Inter" } } } },
+      { outline: [] },
+      { parts: [{ node: "3", png: "/p.png" }] },
+      { parts: [{ node: 3, png: "/p.png", pseudo: "first-line" }] },
+    ]) {
+      expect(read(wrong), JSON.stringify(wrong)).toBeNull();
+    }
+  });
+});
+
 describe("requirePlaywright", () => {
   test("answers with what the runner answers", async () => {
     const response = await requirePlaywright(request, async () => ({

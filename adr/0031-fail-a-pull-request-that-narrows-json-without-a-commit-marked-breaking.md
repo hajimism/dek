@@ -6,6 +6,8 @@ Date: 2026-10-27
 
 Accepted
 
+Amended by [117. List dekc pptx --from's findings in one table, publish deck.pptx.json's schema, and key the visual cache by all the worker loads](0117-list-dekc-pptx-from-s-findings-in-one-table-publish-deck-pptx-json-s-schema-and-key-the-visual-cache-by-all-the-worker-loads.md)
+
 ## Context
 
 Agents decide what to do from `--json` ([Agent Usability Criteria](../docs/guide/agent-criteria.md), 5), and `docs/public/cli.schema.json` states what each command prints. `bun run schema` writes it from `src/cli/contract.ts`, and a test fails while the two differ, so a change to what a command prints is a change to that file in the same pull request. Nothing reads that change. Commits are the release notes ([ADR 3](0003-release-through-release-please-and-npm-trusted-publishing.md)): release-please bumps the minor version for a commit marked breaking and the patch for anything else. A pull request that drops a field an agent reads, typed `feat:`, ships as a patch that breaks the agent, and the changelog does not say so.

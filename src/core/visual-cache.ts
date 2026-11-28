@@ -15,19 +15,48 @@ import {
 export type PageFindings = Required<PagesResponse>;
 
 /**
- * The code that decides what a page's findings are. A change to any of it can change them, so
- * its source is part of every key, and a cache written by another dek is never read.
+ * The code that decides what a page's findings are: every file the Playwright worker loads, and
+ * this one, which decides the key. A change to any of it can change the findings, so its source
+ * is part of every key, and a cache written by another dek is never read. The list is the worker's
+ * imports as they are at run time, no fewer: a test fails when a file the worker loads is not
+ * here, since a cache keyed without it would outlive a change to it. It holds the worker's PDF and
+ * PPTX code too, which costs a cache written before a change to those and nothing else.
  */
-const MEASURERS = [
+export const MEASURERS = [
   "alignment.ts",
-  "playwright-visual.ts",
-  "slide-measure.ts",
-  "text-contrast.ts",
+  "capture-go.ts",
+  "error.ts",
+  "escape.ts",
   "fill.ts",
+  "finish-beat.ts",
+  "foreign-text.ts",
+  "in-page-go.ts",
   "line-break.ts",
   "overflow.ts",
+  "page-pool.ts",
+  "path.ts",
+  "pdf-text.ts",
+  "playwright-motion.ts",
+  "playwright-sheet.ts",
+  "playwright-visual.ts",
+  "playwright-worker.ts",
+  "playwright.ts",
+  "pptx-compare-page.ts",
+  "pptx-package.ts",
+  "pptx-paint.ts",
+  "pptx-plan.ts",
+  "pptx-spec-page.ts",
+  "pptx-text.ts",
+  "pptx-theme.ts",
+  "pptx-type.ts",
   "pseudo-text.ts",
-  "finish-beat.ts",
+  "safe-fs.ts",
+  "sandbox.ts",
+  "sheet.ts",
+  "slide-measure.ts",
+  "spawn.ts",
+  "text-contrast.ts",
+  "zip.ts",
   "visual-cache.ts",
 ];
 

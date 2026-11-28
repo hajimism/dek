@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { checkPptxJson } from "../../src/core/pptx-check.ts";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { checkPptxJson, PPTX_RULES } from "../../src/core/pptx-check.ts";
 import type { PptxJson, PptxJsonLayer } from "../../src/core/pptx-json.ts";
 import type { PptxSpec, PptxSpecNode } from "../../src/core/pptx-spec.ts";
 
@@ -438,5 +440,46 @@ describe("checkPptxJson", () => {
       { slug: "cover", layers: [prose("表紙", { title: true }), prose("本文です", { y: 200 })] },
     ]);
     expect(ids(json, reference)).toEqual(["pptx-notes cover"]);
+  });
+});
+
+describe("PPTX_RULES", () => {
+  const ids = (severity: "error" | "warning") =>
+    Object.entries(PPTX_RULES)
+      .filter(([, each]) => each === severity)
+      .map(([id]) => id);
+
+  test("holds every finding checkPptxJson can report, and no other", async () => {
+    const source = await readFile(
+      join(import.meta.dir, "..", "..", "src", "core", "pptx-check.ts"),
+      "utf8",
+    );
+    const reported = new Set(
+      [...source.matchAll(/finding\(\s*("pptx-[a-z]+"|PICTURE)/g)].map((match) =>
+        match[1] === "PICTURE" ? "pptx-picture" : (match[1] ?? "").slice(1, -1),
+      ),
+    );
+    expect([...reported].sort()).toEqual(Object.keys(PPTX_RULES).sort());
+    // No finding is written past the table, with a severity of its own.
+    expect(source).not.toMatch(/id: "pptx-/);
+  });
+
+  test("is what the CLI reference says of them, in both languages, error or warning", async () => {
+    const quoted = (list: string[]) => list.map((id) => `\`${id}\``);
+    for (const [path, order] of [
+      ["docs/reference/cli.md", [...ids("error"), ...ids("warning")]],
+      ["docs/ja/reference/cli.md", [...ids("error"), ...ids("warning")]],
+    ] as const) {
+      const text = await readFile(join(import.meta.dir, "..", "..", path), "utf8");
+      const row = text.split("\n").find((line) => line.includes("dekc pptx [deck] --from")) ?? "";
+      const named = [...row.matchAll(/`pptx-[a-z]+`/g)].map((match) => match[0]);
+      expect(named, path).toEqual(quoted([...order]));
+    }
+    const english = await readFile(
+      join(import.meta.dir, "..", "..", "docs/reference/cli.md"),
+      "utf8",
+    );
+    const errors = quoted(ids("error"));
+    expect(english).toContain(`${errors.slice(0, -1).join(", ")}, and ${errors.at(-1)} are errors`);
   });
 });

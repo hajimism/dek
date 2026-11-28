@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { z } from "zod";
 import pkg from "../../package.json";
 import { shotCommand } from "../core/annotations.ts";
-import { type Diagnostic, hasErrors, type SkippedCheck } from "../core/diagnostic.ts";
+import { type Diagnostic, hasErrors, type Skipped, type SkippedCheck } from "../core/diagnostic.ts";
 import { DekError } from "../core/error.ts";
 import { shellQuote } from "../core/escape.ts";
 import { withFrontmatterKey, withoutFrontmatterKey } from "../core/frontmatter-key.ts";
@@ -60,7 +60,7 @@ import type { FlagValues } from "./flags.ts";
 import { lintCommand } from "./lint.ts";
 import type { ReadableDeck } from "./scope.ts";
 
-type ShotsSkipped = { check: "shots"; reason: string; hint: string };
+type ShotsSkipped = Pick<Skipped, "reason"> & { check: "shots"; hint: string };
 
 /** The contract's shape, with what lint found as core types it. */
 type WithFindings<T> = T extends { diagnostics: unknown }

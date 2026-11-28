@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { z } from "zod";
 import { capturePptx, type PptxOptions } from "./pptx.ts";
 import {
   backgroundToJson,
@@ -9,7 +8,7 @@ import {
   layersToJson,
   type PptxJson,
   type PptxPictureRef,
-  pptxJsonSchema,
+  pptxJsonSchemaText,
   themeToJson,
 } from "./pptx-json.ts";
 import type { PptxLayer, PptxRun } from "./pptx-package.ts";
@@ -232,11 +231,7 @@ export async function pptxSpecDeck(
       };
     }),
   };
-  writeInside(
-    join(dir, PPTX_SCHEMA_FILE),
-    `${JSON.stringify(z.toJSONSchema(pptxJsonSchema, { io: "input" }), null, 2)}\n`,
-    project.root,
-  );
+  writeInside(join(dir, PPTX_SCHEMA_FILE), pptxJsonSchemaText(), project.root);
   const specPath = join(dir, PPTX_SPEC_FILE);
   const startPath = join(dir, PPTX_START_FILE);
   writeInside(specPath, `${JSON.stringify(spec, null, 2)}\n`, project.root);
