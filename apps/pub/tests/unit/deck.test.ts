@@ -41,6 +41,7 @@ import {
 import { readingSlug } from "../../src/model/deck/feature/talk/reading.ts";
 import {
   granteeOf,
+  grantsNaming,
   INVITATION_WINDOW_MS,
   INVITATIONS_PER_WINDOW,
   invitationsFreeAt,
@@ -76,6 +77,8 @@ import {
 import { signServeToken, verifyServeToken } from "../../src/model/deck/serving/serve-token.ts";
 import { DeckAccess } from "../../src/model/deck/serving/type.ts";
 import {
+  briefOf,
+  briefOfRow,
   coverOf,
   keysBelow,
   minutesOf,
@@ -644,6 +647,17 @@ describe("grants", () => {
     expect(strongestRole(["view", "comment"])).toBe("comment");
     expect(strongestRole(["view"])).toBe("view");
     expect(strongestRole([])).toBeNull();
+    const rows = [
+      { id: "a", userId: "u1", email: null },
+      { id: "b", userId: null, email: "hajime@example.com" },
+      { id: "c", userId: "u2", email: "sato@example.com" },
+    ];
+    const hajime = { id: "u1", email: "Hajime@Example.com", emailVerified: true };
+    expect(grantsNaming(rows, hajime).map((row) => row.id)).toEqual(["a", "b"]);
+    expect(grantsNaming(rows, { ...hajime, emailVerified: false }).map((row) => row.id)).toEqual([
+      "a",
+    ]);
+    expect(grantsNaming(rows, { id: "u9", email: "", emailVerified: false })).toEqual([]);
   });
 
   it("counts the side that sees more", () => {
@@ -729,9 +743,24 @@ describe("version pictures", () => {
   });
 
   it("stands the cover for the version, else the first slide that has a picture", () => {
-    expect(coverOf("d_x", version({ cover: "c" }, { intro: "a" }))).toBe("/i/d_x/4/cover");
-    expect(coverOf("d_x", version({}, { end: "b" }))).toBe("/i/d_x/4/s-end");
-    expect(coverOf("d_x", version({}, {}))).toBeNull();
+    const cover = (files: Record<string, string>, shots: Record<string, string>) =>
+      coverOf("d_x", briefOf(version(files, shots)));
+    expect(cover({ cover: "c" }, { intro: "a" })).toBe("/i/d_x/4/cover");
+    expect(cover({}, { end: "b" })).toBe("/i/d_x/4/s-end");
+    expect(cover({}, { intro: "a", end: "b" })).toBe("/i/d_x/4/s-intro");
+    expect(cover({}, {})).toBeNull();
+  });
+
+  it("reads a list's few columns into what a whole version gives", () => {
+    const whole = version({ cover: "c" }, { end: "b" });
+    const read = briefOfRow({
+      n: 4,
+      slides: 2,
+      files: JSON.stringify(whole.files),
+      shots: JSON.stringify(whole.shots),
+      slugs: JSON.stringify(["intro", "end"]),
+    });
+    expect(read).toEqual(briefOf(whole));
   });
 
   it("finds the file a picture's name stands for", () => {
@@ -861,7 +890,8 @@ describe("link keys", () => {
   it("are made the first time a deck becomes link, kept after, and replaced when asked", () => {
     const made = sharePatch({ linkKey: null }, { visibility: "link" });
     expect(made.visibility).toBe("link");
-    expect(made.linkKey).toMatch(/^[0-9a-z]{26}$/);
+    expect(made.firstLinkKey).toMatch(/^[0-9a-z]{26}$/);
+    expect(made.linkKey).toBeUndefined();
     expect(sharePatch({ linkKey: KEY }, { visibility: "link" })).toEqual({ visibility: "link" });
     expect(sharePatch({ linkKey: null }, { visibility: "private" })).toEqual({
       visibility: "private",
@@ -993,6 +1023,9 @@ describe("deleting a deck", () => {
       removeAccess: vi.fn(async () => {
         stored.access = false;
       }),
+      restoreAccess: vi.fn(async () => {
+        stored.access = stored.rows;
+      }),
       deleteRows: vi.fn(async () => {
         if (racing) {
           stored.access = true;
@@ -1019,6 +1052,28 @@ describe("deleting a deck", () => {
     expect(logged).toHaveBeenCalledTimes(1);
     expect(logged.mock.calls[0]?.[0]).toBe(
       "the files of the deleted deck d_0123456789 were not all deleted",
+    );
+    logged.mockRestore();
+  });
+
+  it("puts the access file back when the rows do not go", async () => {
+    const { stored, steps } = storedDeck();
+    steps.deleteRows.mockRejectedValueOnce(new Error("D1 is down"));
+    await expect(deleteInOrder("d_0123456789", steps)).rejects.toThrow("D1 is down");
+    expect(stored).toEqual({ rows: true, access: true, files: true });
+    expect(steps.removeAccess).toHaveBeenCalledTimes(1);
+    expect(steps.deleteFiles).not.toHaveBeenCalled();
+  });
+
+  it("still says the rows did not go when the access file cannot be put back either", async () => {
+    const { stored, steps } = storedDeck();
+    steps.deleteRows.mockRejectedValueOnce(new Error("D1 is down"));
+    steps.restoreAccess.mockRejectedValueOnce(new Error("R2 is down"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(deleteInOrder("d_0123456789", steps)).rejects.toThrow("D1 is down");
+    expect(stored).toEqual({ rows: true, access: false, files: true });
+    expect(logged.mock.calls[0]?.[0]).toBe(
+      "the access file of d_0123456789, which was not deleted, was not put back",
     );
     logged.mockRestore();
   });

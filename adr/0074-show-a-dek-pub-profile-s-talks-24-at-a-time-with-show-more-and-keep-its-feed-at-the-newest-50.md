@@ -8,6 +8,8 @@ Accepted
 
 Amends [62. Show a dek.pub profile's talks as a gallery or a timeline, in tabs](0062-show-a-dek-pub-profile-s-talks-as-a-gallery-or-a-timeline-in-tabs.md)
 
+Amended by [114. Read dek.pub's cards from one query over the current versions, and leave its lists whole](0114-read-dek-pub-s-cards-from-one-query-over-the-current-versions-and-leave-its-lists-whole.md)
+
 ## Context
 
 A profile, `/@handle`, lists every talk its owner has published, one card each. Each card reads its version from D1, so the page does as many reads as the person has talks, and nothing bounds how many that is. The RSS feed, `/@handle/rss`, takes the newest 50.

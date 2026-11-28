@@ -37,20 +37,35 @@ type DeletionSteps = {
   removeAccess(): Promise<void>;
   /** Delete every row of the deck, in one batch. */
   deleteRows(): Promise<void>;
+  /** Write the access file again from the deck's row, when the rows did not go after all. */
+  restoreAccess(): Promise<void>;
   /** Delete every file under the deck's prefix. */
   deleteFiles(): Promise<void>;
 };
 
 /**
  * Delete a deck: its access file, every row, its access file again, then every file. A failure
- * before the rows go throws, and leaves the deck as it was. One after is logged, each step on its
+ * before the rows go throws, and leaves the deck as it was: when it is the rows that fail to go,
+ * the access file taken away before them is written again from the row, since a deck with rows and
+ * no file is a 404 to its owner too. One after is logged, each step on its
  * own line, and the next step still runs: the deck is gone, and a second try would get a 404. The
  * access file goes again once the rows are gone, since a `syncAccess` that read the row before can
  * have written it since; with it gone, a sweep that fails leaves files nothing serves.
  */
 export async function deleteInOrder(deckId: string, steps: DeletionSteps): Promise<void> {
   await steps.removeAccess();
-  await steps.deleteRows();
+  try {
+    await steps.deleteRows();
+  } catch (error) {
+    await steps.restoreAccess().catch((restore: unknown) => {
+      log(
+        "error",
+        `the access file of ${deckId}, which was not deleted, was not put back`,
+        restore,
+      );
+    });
+    throw error;
+  }
   try {
     await steps.removeAccess();
   } catch (error) {

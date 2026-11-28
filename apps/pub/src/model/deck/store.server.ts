@@ -30,7 +30,7 @@ import { grantsOf } from "./grant/store.server.ts";
 import { deckPrefix } from "./serving/origin.ts";
 import { narrowAccess, removeAccess, syncAccess } from "./sync-access.server.ts";
 import type { Deck, DeckPatch, Standing } from "./type.ts";
-import { currentVersionOf, deleteFilesUnder } from "./version/store.server.ts";
+import { currentFilesOf, currentVersionOf, deleteFilesUnder } from "./version/store.server.ts";
 import type { Version } from "./version/type.ts";
 
 /** The columns of the access file an owner may change; a change to any of them writes it again. */
@@ -97,7 +97,7 @@ export async function deckCount(
 }
 
 /** The decks a person owns, the one changed last first, for the CLI. */
-export async function ownDecks(ownerId: string): Promise<Deck[]> {
+async function ownDecks(ownerId: string): Promise<Deck[]> {
   return db
     .select()
     .from(decks)
@@ -106,11 +106,12 @@ export async function ownDecks(ownerId: string): Promise<Deck[]> {
     .all();
 }
 
+/** The public decks readers can open, the one changed last first: a deck with no version yet is none. */
 export async function recentPublicDecks(limit: number): Promise<Deck[]> {
   return db
     .select()
     .from(decks)
-    .where(eq(decks.visibility, "public"))
+    .where(and(eq(decks.visibility, "public"), isNotNull(decks.currentVersion)))
     .orderBy(desc(decks.updatedAt))
     .limit(limit)
     .all();
@@ -152,12 +153,21 @@ export async function createDeck(owner: Person, slug: string, title: string): Pr
  * narrower than the row by an earlier failure is put right by the next (ADR 87).
  */
 export async function updateDeck(deck: Deck, patch: DeckPatch): Promise<Deck> {
-  if (ACCESS_COLUMNS.some((column) => column in patch)) {
-    await narrowAccess(deck.id, patch);
+  const { firstLinkKey, ...columns } = patch;
+  if (ACCESS_COLUMNS.some((column) => column in columns)) {
+    await narrowAccess(deck.id, columns);
   }
   await db
     .update(decks)
-    .set({ ...patch, updatedAt: now })
+    .set({
+      ...columns,
+      // The row decides, not the deck as the request read it: of two requests that make a deck
+      // `link` at once, the second keeps the key the first gave it.
+      ...(firstLinkKey === undefined
+        ? {}
+        : { linkKey: sql`coalesce(${decks.linkKey}, ${firstLinkKey})` }),
+      updatedAt: now,
+    })
     .where(eq(decks.id, deck.id));
   await syncAccess(deck.id);
   return mustFind(deck.id);
@@ -199,6 +209,8 @@ export function deleteDeck(deck: Deck): Promise<void> {
       // A batch takes at least one statement, and DECK_ROWS is never empty.
       await db.batch(statements as [(typeof statements)[number], ...typeof statements]);
     },
+    // Reads the row, so it writes nothing if the batch took the deck and only its answer was lost.
+    restoreAccess: () => syncAccess(deck.id),
     deleteFiles: () => deleteFilesUnder(deckPrefix(deck.id)),
   });
 }
@@ -309,6 +321,20 @@ export async function deckStatus(
 ): Promise<DeckStatus> {
   const handle = await ownerHandle(c, deck);
   const current = version === undefined ? await currentVersionOf(deck) : version;
+  return statusOf(deck, handle, current?.files ?? {});
+}
+
+/**
+ * Every deck `owner` has, as the CLI is told of each, the one changed last first: the decks in one
+ * query and the files of their current versions in one for every ninety, however many there are.
+ */
+export async function ownDeckStatuses(owner: Pick<Person, "id" | "handle">): Promise<DeckStatus[]> {
+  const rows = await ownDecks(owner.id);
+  const files = await currentFilesOf(rows.map((row) => row.id));
+  return rows.map((row) => statusOf(row, owner.handle, files.get(row.id) ?? {}));
+}
+
+function statusOf(deck: Deck, handle: string, files: DeckStatus["files"]): DeckStatus {
   return {
     id: deck.id,
     slug: deck.slug,
@@ -320,6 +346,6 @@ export async function deckStatus(
     embed: deck.embed,
     comments: deck.comments,
     current: deck.currentVersion,
-    files: current?.files ?? {},
+    files,
   };
 }

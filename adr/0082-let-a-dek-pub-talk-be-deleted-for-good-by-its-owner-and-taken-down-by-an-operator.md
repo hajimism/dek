@@ -8,9 +8,11 @@ Accepted
 
 Amends [47. Put a talk on dek.pub with the dekc pub commands](0047-put-a-talk-on-dek-pub-with-the-dekc-pub-commands.md)
 
-Amends [79. Open dek.pub by invitation to the people it lists and those a deck is shared with](0079-open-dek-pub-by-invitation-to-the-people-it-lists-and-those-a-deck-is-shared-with.md)
+Amends [79. Open dek.pub by invitation, to the people it lists and those a deck is shared with](0079-open-dek-pub-by-invitation-to-the-people-it-lists-and-those-a-deck-is-shared-with.md)
 
 Amended by [85. Let dek.pub's operators invite people to sign up from the settings page, and keep who is invited in D1](0085-let-dek-pub-s-operators-invite-people-to-sign-up-from-the-settings-page-and-keep-who-is-invited-in-d1.md)
+
+Amended by [113. Write a dek.pub row only while the row above it stands, and put a deck's access file back when its rows did not go](0113-write-a-dek-pub-row-only-while-the-row-above-it-stands-and-put-a-deck-s-access-file-back-when-its-rows-did-not-go.md)
 
 ## Context
 

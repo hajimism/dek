@@ -1,16 +1,24 @@
 // The comment store against D1: the counters a thread takes its number from, and the lists it
 // asks for in parts, which only a real D1 shows right or wrong.
 
-import { mutes, replies, threads } from "@schema";
+import { decks, likes, mutes, publicComments, replies, threads } from "@schema";
 import { describe, expect, it } from "vitest";
 import { db, eq } from "void/db";
-import { mutedAmong } from "../../src/model/comment/mute.server.ts";
+import { mutedAmong, setMuted } from "../../src/model/comment/mute.server.ts";
 import {
+  addReply,
   openThread,
   repliesOf,
   visibleThread,
   widenThread,
 } from "../../src/model/comment/store.server.ts";
+import { setLike } from "../../src/model/deck/like/store.server.ts";
+import {
+  deletePublic,
+  findPublic,
+  postPublic,
+} from "../../src/model/deck/public-comment/store.server.ts";
+import { deleteDeck } from "../../src/model/deck/store.server.ts";
 import { owner, publishedDeck, stranger } from "./fixtures.ts";
 
 const comment = (scope: "team" | "shared") => ({
@@ -50,6 +58,100 @@ describe("thread numbers", () => {
     expect(await numbers(deck.id, "shared")).toEqual([1, 2]);
     await openThread(deck, owner, "team", comment("shared"));
     expect(await numbers(deck.id, "shared")).toEqual([1, 2, 3]);
+  });
+});
+
+describe("what is written under a deck that has gone", () => {
+  it("opens no thread on a deleted deck, and says the deck is not there", async () => {
+    const deck = await publishedDeck();
+    // The deck as a request read it, deleted before the request writes; its version stays so that
+    // the thread would still have one to be opened on.
+    await db.delete(decks).where(eq(decks.id, deck.id));
+
+    await expect(openThread(deck, owner, "team", comment("shared"))).rejects.toMatchObject({
+      status: 404,
+    });
+    expect(await db.select().from(threads).all()).toEqual([]);
+  });
+
+  it("spends no number on a thread that could not be written", async () => {
+    const deck = await publishedDeck();
+    await openThread(deck, owner, "team", comment("shared"));
+    // The number the next thread would take, held by a row already, so its insert is refused.
+    await db.insert(threads).values({
+      id: "t_taken",
+      deckId: deck.id,
+      number: 2,
+      scope: "shared",
+      n: 1,
+      slug: "intro",
+      step: "0",
+      targets: "[]",
+      text: "Here first.",
+      authorId: stranger.id,
+    });
+
+    await expect(openThread(deck, owner, "team", comment("shared"))).rejects.toThrow();
+
+    const counter = await db
+      .select({ next: decks.nextThread })
+      .from(decks)
+      .where(eq(decks.id, deck.id))
+      .get();
+    expect(counter?.next).toBe(2);
+    await db.delete(threads).where(eq(threads.id, "t_taken"));
+    await openThread(deck, owner, "team", comment("shared"));
+    expect(await numbers(deck.id, "shared")).toEqual([1, 2]);
+  });
+
+  it("adds no reply to a thread deleted with its deck", async () => {
+    const deck = await publishedDeck();
+    const id = await openThread(deck, owner, "team", comment("shared"));
+    const thread = await visibleThread(deck, owner, null, "team", id);
+    await addReply(thread, stranger, "Thanks.");
+    await deleteDeck(deck);
+
+    await expect(addReply(thread, stranger, "And again.")).rejects.toMatchObject({ status: 404 });
+    expect(await db.select().from(replies).all()).toEqual([]);
+  });
+
+  it("posts no public comment on a deleted deck, and no reply to a deleted comment", async () => {
+    const deck = await publishedDeck({ visibility: "public" });
+    const top = await postPublic(deck.id, stranger, { text: "Hi." });
+    const reply = await postPublic(deck.id, owner, { text: "Hello.", parentId: top });
+    expect((await findPublic(deck.id, reply)).parentId).toBe(top);
+    await expect(
+      postPublic(deck.id, stranger, { text: "Nested.", parentId: reply }),
+    ).rejects.toMatchObject({ status: 422, code: "nested_reply" });
+
+    await deletePublic(await findPublic(deck.id, top));
+    await expect(
+      postPublic(deck.id, owner, { text: "Too late.", parentId: top }),
+    ).rejects.toMatchObject({ status: 404 });
+
+    await deleteDeck(deck);
+    await expect(postPublic(deck.id, stranger, { text: "Anyone?" })).rejects.toMatchObject({
+      status: 404,
+    });
+    expect(await db.select().from(publicComments).all()).toEqual([]);
+  });
+
+  it("likes and mutes a deck once, and a deleted deck not at all", async () => {
+    const deck = await publishedDeck({ visibility: "public" });
+    await Promise.all([
+      setLike(deck.id, stranger.id, true),
+      setLike(deck.id, stranger.id, true),
+      setMuted(stranger.id, deck.id, true),
+      setMuted(stranger.id, deck.id, true),
+    ]);
+    expect(await db.select().from(likes).all()).toHaveLength(1);
+    expect(await db.select().from(mutes).all()).toHaveLength(1);
+
+    await deleteDeck(deck);
+    await setLike(deck.id, stranger.id, true);
+    await setMuted(stranger.id, deck.id, true);
+    expect(await db.select().from(likes).all()).toEqual([]);
+    expect(await db.select().from(mutes).all()).toEqual([]);
   });
 });
 

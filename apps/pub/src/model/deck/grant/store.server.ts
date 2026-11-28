@@ -5,9 +5,11 @@
 
 import { decks, grants, invitations } from "@schema";
 import type { Context } from "hono";
-import { and, asc, db, eq, gt, isNull, lte, notInArray, or, sql } from "void/db";
+import { and, asc, db, eq, gt, inArray, isNull, lte, notInArray, or, sql } from "void/db";
 import type { Grant, GrantRole, GrantSide } from "../../../../../../src/pub/protocol.ts";
-import { ApiError } from "../../../common/api-error.ts";
+import { ApiError, notFound } from "../../../common/api-error.ts";
+import { chunks, IDS_PER_QUERY } from "../../../common/chunks.ts";
+import { now, rowFields } from "../../../common/db.server.ts";
 import { newGrantId } from "../../../common/ids.ts";
 import { accountByEmail, peopleById, personByHandle } from "../../person/store.server.ts";
 import type { Account } from "../../person/type.ts";
@@ -36,6 +38,40 @@ export async function grantsOf(
     .from(grants)
     .where(and(eq(grants.deckId, deckId), match))
     .all();
+}
+
+/**
+ * The grants on a deck that name any of `people`, as `grantsOf` finds one person's: read together,
+ * a query for every forty-five people, for `grantsNaming` to deal out. Each person binds two values,
+ * their ID and their address.
+ */
+export async function grantsAmong(
+  deckId: string,
+  people: readonly Pick<Account, "id" | "email" | "emailVerified">[],
+): Promise<GrantRow[]> {
+  const parts = await Promise.all(
+    chunks(people, IDS_PER_QUERY / 2).map((some) => {
+      const emails = some
+        .filter((person) => person.emailVerified)
+        .map((person) => person.email.toLowerCase());
+      const ids = inArray(
+        grants.userId,
+        some.map((person) => person.id),
+      );
+      return db
+        .select()
+        .from(grants)
+        .where(
+          and(
+            eq(grants.deckId, deckId),
+            emails.length > 0 ? or(ids, inArray(grants.email, emails)) : ids,
+          ),
+        )
+        .all();
+    }),
+  );
+  // A grant by address that its account has claimed matches both ways, in one part or in two.
+  return [...new Map(parts.flat().map((row) => [row.id, row])).values()];
 }
 
 /**
@@ -143,9 +179,24 @@ export async function share(
   }
   const id = newGrantId();
   const change = { ...(role ? { role } : {}), ...(side ? { side } : {}) };
-  const insert = db
-    .insert(grants)
-    .values({ id, deckId: deck.id, ...target, role: role ?? "view", side: side ?? "guest" });
+  // The grant is a row only while its deck is one, so a deck deleted since the caller read it is
+  // shared with no one.
+  const insert = db.insert(grants).select(
+    db
+      .select(
+        rowFields({
+          id,
+          deckId: deck.id,
+          userId: target.userId,
+          email: target.email,
+          role: role ?? "view",
+          side: side ?? "guest",
+          createdAt: now,
+        }),
+      )
+      .from(decks)
+      .where(eq(decks.id, deck.id)),
+  );
   await (Object.keys(change).length === 0
     ? insert.onConflictDoNothing()
     : insert.onConflictDoUpdate({
@@ -167,13 +218,16 @@ export async function share(
     .from(grants)
     .where(match)
     .get();
+  if (!row) {
+    throw notFound("deck");
+  }
   return {
     grant: {
-      id: row?.id ?? id,
-      who: (holder && row?.userId === holder.id ? holder.handle : null) ?? granteeName(grantee),
-      role: row?.role ?? role ?? "view",
-      side: row?.side ?? side ?? "guest",
-      createdAt: row?.createdAt ?? "",
+      id: row.id,
+      who: (holder && row.userId === holder.id ? holder.handle : null) ?? granteeName(grantee),
+      role: row.role,
+      side: row.side,
+      createdAt: row.createdAt,
     },
     invite: before ? null : { to: address, byEmail: "email" in grantee },
   };

@@ -15,6 +15,7 @@ import { ApiError } from "../../../../common/api-error.ts";
 import { afterAnswer } from "../../../../common/http.server.ts";
 import { log } from "../../../../common/log.ts";
 import { deckById, shareUrl } from "../../store.server.ts";
+import { syncAccess } from "../../sync-access.server.ts";
 import type { Deck } from "../../type.ts";
 import {
   claimVersion,
@@ -106,14 +107,21 @@ export async function publish(c: Context, deck: Deck): Promise<PublishResult> {
       .map((change) => change.slug);
     await recordVersion(deck.id, n, base, { manifest, bytes, changed, renames });
   } catch (error) {
-    // A version recorded stays, even if writing the access file after it failed. The files of
-    // one not recorded go, as far as they can; its number is skipped.
+    // The files of a version not recorded go, as far as they can; its number is skipped.
     if (!(await findVersion(deck.id, n))) {
       await deleteVersionFiles(deck.id, n).catch((cleanup: unknown) =>
         log("error", "the files of a version not recorded were not deleted", cleanup),
       );
+      throw error;
     }
-    throw error;
+    // A version recorded stays, and what failed was writing the access file after it: until that
+    // is written, the serve Worker answers a public deck's new version with a 404. It is written
+    // once more here, and the publish succeeds if that does; if not, the publish fails as before,
+    // and the next one, or any change to the deck, writes the file.
+    await syncAccess(deck.id).catch((again: unknown) => {
+      log("error", `the access file of ${deck.id} was not written after version ${n}`, again);
+      throw error;
+    });
   }
   // Every version below this one, and what a publish cut short left, once the answer has gone: a
   // cleanup that fails is logged, and the next publish sweeps again.

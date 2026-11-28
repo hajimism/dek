@@ -11,10 +11,13 @@ export type Deck = typeof decks.$inferSelect;
  */
 export type Standing = { opens: boolean; role: GrantRole | null; side: GrantSide };
 
-/** What may change on a deck after it is made. */
+/**
+ * What may change on a deck after it is made. `linkKey` replaces the deck's key; `firstLinkKey` is
+ * the key it gets only if it has none when the change is written.
+ */
 export type DeckPatch = Partial<
   Pick<Deck, "visibility" | "scriptPublic" | "embed" | "comments" | "linkKey">
->;
+> & { firstLinkKey?: string };
 
 /** A talk as a list shows it: on the landing page, a profile, under "more by". */
 export type { TalkCard };

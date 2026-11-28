@@ -1,12 +1,15 @@
 // Mailing the people in a thread when something happens in it, as notice.ts picks them. Each is
-// checked with their own grants, so a mail never tells anyone of a thread they could not open.
+// checked with their own grants, so a mail never tells anyone of a thread they could not open. The
+// grants are read together and the mails go out together, so a long thread costs no more reads than
+// a short one.
 
 import { replies } from "@schema";
 import type { Context } from "hono";
 import { db, eq } from "void/db";
 import { threadLabel } from "../../../../../src/pub/thread.ts";
 import { sendMail } from "../../common/mail.server.ts";
-import { grantsOf } from "../deck/grant/store.server.ts";
+import { grantsNaming } from "../deck/grant/grant.ts";
+import { grantsAmong } from "../deck/grant/store.server.ts";
 import { talkUrl } from "../deck/store.server.ts";
 import type { Deck } from "../deck/type.ts";
 import { peopleById } from "../person/store.server.ts";
@@ -43,17 +46,20 @@ export async function sendNotices(
     talkUrl(c, deck),
   ]);
   const name = actor.name || actor.handle;
-  for (const id of ids) {
+  const grants = await grantsAmong(deck.id, [...people.values()]);
+  const heard = ids.flatMap((id) => {
     const person = people.get(id);
-    if (!person) {
-      continue;
-    }
-    const may = mayBeNoticed(deck, thread, person, {
-      grants: await grantsOf(deck.id, person),
-      muted: muted.has(id),
-    });
-    if (may) {
-      await sendMail(
+    const may =
+      person &&
+      mayBeNoticed(deck, thread, person, {
+        grants: grantsNaming(grants, person),
+        muted: muted.has(id),
+      });
+    return person && may ? [person] : [];
+  });
+  await Promise.all(
+    heard.map((person) =>
+      sendMail(
         noticeMail({
           to: person.email,
           event,
@@ -63,7 +69,7 @@ export async function sendNotices(
           text,
           url: `${url}#${thread.id}`,
         }),
-      );
-    }
-  }
+      ),
+    ),
+  );
 }

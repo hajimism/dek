@@ -5,17 +5,16 @@
 
 import { decks, replies, threads } from "@schema";
 import type { Context } from "hono";
-import { and, asc, db, eq, exists, inArray, sql } from "void/db";
+import { and, asc, db, eq, exists, inArray, isNotNull, isNull, sql } from "void/db";
 import type {
   CommentRow,
   GrantRole,
   GrantSide,
   NewComment,
-  ThreadScope,
 } from "../../../../../src/pub/protocol.ts";
 import { notFound } from "../../common/api-error.ts";
 import { chunks, IDS_PER_QUERY } from "../../common/chunks.ts";
-import { now } from "../../common/db.server.ts";
+import { now, rowFields } from "../../common/db.server.ts";
 import { newReplyId, newThreadId } from "../../common/ids.ts";
 import { readJson } from "../../common/json.ts";
 import { canSeeScript } from "../deck/access.ts";
@@ -57,27 +56,30 @@ async function listComments(
   options: { status: Status; id?: string },
 ): Promise<CommentRow[]> {
   const version = await currentVersionOf(deck);
-  const rows = await db
+  const wanted = await db
     .select()
     .from(threads)
     .where(
-      options.id
-        ? and(eq(threads.deckId, deck.id), eq(threads.id, options.id))
-        : eq(threads.deckId, deck.id),
+      and(
+        eq(threads.deckId, deck.id),
+        options.id ? eq(threads.id, options.id) : undefined,
+        options.status === "all"
+          ? undefined
+          : options.status === "resolved"
+            ? isNotNull(threads.resolvedAt)
+            : isNull(threads.resolvedAt),
+      ),
     )
     .orderBy(asc(threads.createdAt), asc(threads.id))
     .all();
-  const wanted = rows.filter((row) =>
-    options.status === "all"
-      ? true
-      : options.status === "resolved"
-        ? row.resolvedAt !== null
-        : row.resolvedAt === null,
-  );
   if (wanted.length === 0) {
     return [];
   }
   const replyRows = await repliesOf(wanted.map((row) => row.id));
+  const repliesIn = new Map<string, ReplyRow[]>();
+  for (const reply of replyRows) {
+    repliesIn.set(reply.threadId, [...(repliesIn.get(reply.threadId) ?? []), reply]);
+  }
   const renameRows = await renamesOf(deck.id);
   const people = await peopleById(c, [
     ...wanted.map((row) => row.authorId),
@@ -107,14 +109,12 @@ async function listComments(
       author: authorOf(row, people),
       version: row.n,
       url: `${url}#${row.id}`,
-      thread: replyRows
-        .filter((reply) => reply.threadId === row.id)
-        .map((reply) => ({
-          id: reply.id,
-          author: authorOf(reply, people),
-          text: reply.text,
-          createdAt: reply.createdAt,
-        })),
+      thread: (repliesIn.get(row.id) ?? []).map((reply) => ({
+        id: reply.id,
+        author: authorOf(reply, people),
+        text: reply.text,
+        createdAt: reply.createdAt,
+      })),
       createdAt: row.createdAt,
       resolvedAt: row.resolvedAt,
     };
@@ -168,34 +168,50 @@ export async function openThread(
     canSeeScript(deck, person),
   );
   const id = newThreadId();
-  await db.insert(threads).values({
-    id,
-    deckId: deck.id,
-    number: await takeNumber(deck.id, scope),
-    scope,
-    n: version.n,
-    slug: comment.anchor.slug,
-    step: comment.anchor.step,
-    targets: JSON.stringify(comment.anchor.targets),
-    text: comment.text,
-    authorId: person.id,
-  });
-  return id;
-}
-
-/** The next number in the deck's count of threads of `scope`. */
-async function takeNumber(deckId: string, scope: ThreadScope): Promise<number> {
   const column = scope === "team" ? decks.nextTeamThread : decks.nextThread;
-  const [counter] = await db
-    .update(decks)
-    .set(
-      scope === "team"
-        ? { nextTeamThread: sql`${column} + 1` }
-        : { nextThread: sql`${column} + 1` },
-    )
-    .where(eq(decks.id, deckId))
-    .returning({ next: column });
-  return (counter?.next ?? 2) - 1;
+  // One batch, which D1 runs as one transaction: the deck's count of threads of this scope goes up
+  // and the thread takes the number it passed, or neither happens. The thread is a row only while
+  // its deck is one, so a deck deleted since it was read gets no thread, and a thread that cannot
+  // be written spends no number.
+  const [, opened] = await db.batch([
+    db
+      .update(decks)
+      .set(
+        scope === "team"
+          ? { nextTeamThread: sql`${column} + 1` }
+          : { nextThread: sql`${column} + 1` },
+      )
+      .where(eq(decks.id, deck.id)),
+    db
+      .insert(threads)
+      .select(
+        db
+          .select(
+            rowFields({
+              id,
+              deckId: deck.id,
+              number: sql`${column} - 1`,
+              scope,
+              n: version.n,
+              slug: comment.anchor.slug,
+              step: comment.anchor.step,
+              targets: JSON.stringify(comment.anchor.targets),
+              text: comment.text,
+              authorId: person.id,
+              resolvedBy: null,
+              resolvedAt: null,
+              createdAt: now,
+            }),
+          )
+          .from(decks)
+          .where(eq(decks.id, deck.id)),
+      )
+      .returning({ id: threads.id }),
+  ]);
+  if (opened.length === 0) {
+    throw notFound("deck");
+  }
+  return id;
 }
 
 /**
@@ -238,9 +254,21 @@ export async function threadToChange(
   return { ...standing, thread };
 }
 
+/** Reply in a thread, while it is still there: one deleted with its deck since gets no reply. */
 export async function addReply(thread: ThreadRow, person: Person, text: string): Promise<string> {
   const id = newReplyId();
-  await db.insert(replies).values({ id, threadId: thread.id, text, authorId: person.id });
+  const added = await db
+    .insert(replies)
+    .select(
+      db
+        .select(rowFields({ id, threadId: thread.id, text, authorId: person.id, createdAt: now }))
+        .from(threads)
+        .where(eq(threads.id, thread.id)),
+    )
+    .returning({ id: replies.id });
+  if (added.length === 0) {
+    throw notFound("comment");
+  }
   return id;
 }
 

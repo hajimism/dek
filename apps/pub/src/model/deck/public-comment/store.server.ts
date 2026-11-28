@@ -1,16 +1,16 @@
 // Public comments in D1. Deleting a comment deletes the replies to it, since a reply answers no one
 // without it.
 
-import { publicComments } from "@schema";
+import { decks, publicComments } from "@schema";
 import type { Context } from "hono";
-import { and, db, eq, or } from "void/db";
+import { and, db, eq, exists, isNull, or } from "void/db";
 import type {
   NewPublicComment,
   PublicComment,
   PublicReply,
 } from "../../../../../../src/pub/protocol.ts";
 import { ApiError, notFound } from "../../../common/api-error.ts";
-import { now } from "../../../common/db.server.ts";
+import { now, rowFields } from "../../../common/db.server.ts";
 import { newPublicCommentId } from "../../../common/ids.ts";
 import { authorOf } from "../../person/person.ts";
 import { peopleById } from "../../person/store.server.ts";
@@ -40,19 +40,21 @@ export async function publicCommentsOf(c: Context, deckId: string): Promise<Publ
   return threadPublic(rows).map((top) => ({ ...shown(top), replies: top.replies.map(shown) }));
 }
 
-/** One comment or reply as the list shows it, after it was posted or changed. */
+/** One comment or reply as the list shows it, after it was posted or changed: its row and author. */
 export async function publicCommentFor(
   c: Context,
   deckId: string,
   id: string,
 ): Promise<PublicReply> {
-  const found = (await publicCommentsOf(c, deckId))
-    .flatMap((top) => [top, ...top.replies])
-    .find((each) => each.id === id);
-  if (!found) {
-    throw notFound("comment");
-  }
-  return found;
+  const row = await findPublic(deckId, id);
+  const people = await peopleById(c, [row.authorId]);
+  return {
+    id: row.id,
+    author: authorOf(row, people),
+    text: row.text,
+    createdAt: row.createdAt,
+    editedAt: row.editedAt,
+  };
 }
 
 export async function findPublic(deckId: string, id: string): Promise<PublicCommentRow> {
@@ -80,13 +82,48 @@ export async function postPublic(
     }
   }
   const id = newPublicCommentId();
-  await db.insert(publicComments).values({
-    id,
-    deckId,
-    parentId: body.parentId ?? null,
-    authorId: person.id,
-    text: body.text,
-  });
+  // Written only while the deck is still there and, for a reply, the comment it answers is, so
+  // neither is left behind by a deletion that came between the checks above and this.
+  const posted = await db
+    .insert(publicComments)
+    .select(
+      db
+        .select(
+          rowFields({
+            id,
+            deckId,
+            parentId: body.parentId ?? null,
+            authorId: person.id,
+            text: body.text,
+            createdAt: now,
+            editedAt: null,
+          }),
+        )
+        .from(decks)
+        .where(
+          and(
+            eq(decks.id, deckId),
+            body.parentId === undefined
+              ? undefined
+              : exists(
+                  db
+                    .select({ id: publicComments.id })
+                    .from(publicComments)
+                    .where(
+                      and(
+                        eq(publicComments.id, body.parentId),
+                        eq(publicComments.deckId, deckId),
+                        isNull(publicComments.parentId),
+                      ),
+                    ),
+                ),
+          ),
+        ),
+    )
+    .returning({ id: publicComments.id });
+  if (posted.length === 0) {
+    throw notFound(body.parentId === undefined ? "deck" : "comment");
+  }
   return id;
 }
 

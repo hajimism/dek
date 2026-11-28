@@ -12,6 +12,8 @@ Amends [56. Split dek.pub comments into public comments and review threads, and 
 
 Amends [71. Keep only a dek.pub deck's current version, and show a deck to its team alone until its visibility reaches its guests](0071-keep-only-a-dek-pub-deck-s-current-version-and-show-a-deck-to-its-team-alone-until-its-visibility-reaches-its-guests.md)
 
+Amended by [113. Write a dek.pub row only while the row above it stands, and put a deck's access file back when its rows did not go](0113-write-a-dek-pub-row-only-while-the-row-above-it-stands-and-put-a-deck-s-access-file-back-when-its-rows-did-not-go.md)
+
 ## Context
 
 A `link` deck is meant for the people given its address. Its pages already say `noindex`, and no listing, feed, sitemap (ADR 72) or landing page names it. But its address is `/@handle/slug`. The handle is on the owner's profile, and the slug is usually the deck folder's name, so anyone who guesses the slug can open the talk. ADR 71 says that `link` and `public` are open to everyone, and `canView` let any `link` deck through.
