@@ -11,7 +11,7 @@ A **project** holds many **decks**. This page explains the boundary between the 
 ```
 my-talks/                       # project (dekc init)
 ├── dek.toml                    # seeds for new decks: class budget, speaking rate, voice
-├── .gitignore                  # dist/, .cache/, .dek/server.json, refs/
+├── .gitignore                  # dist/, .cache/, node_modules/, refs/, and .dek/server.json, marks.json, annotations.json
 ├── .rumdl.toml                 # Markdown rules for script.md
 ├── theme.css                   # the starting point for new decks
 ├── AGENTS.md                   # conventions for agents (dek keeps its marked block; the rest is yours)

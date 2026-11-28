@@ -859,11 +859,9 @@ try {
     "the guests' side cannot open a thread for the team alone",
   );
   // Shared twice at once, as by two clicks: it takes one number, not two.
-  const [widened, widenedAgain] = await Promise.all(
-    [0, 1].map(() =>
-      author.fetch(`/api/decks/${id}/comments/${teamRow.id}/widen`, { method: "POST" }),
-    ),
-  );
+  const widen = () =>
+    author.fetch(`/api/decks/${id}/comments/${teamRow.id}/widen`, { method: "POST" });
+  const [widened, widenedAgain] = await Promise.all([widen(), widen()]);
   const widenedRow = (await widened.json()) as { scope: string; number: number };
   const shownToGuest = (await guestList()).comments?.find((row) => row.id === teamRow.id);
   const lastShared = Math.max(...rows.map((row) => row.number));

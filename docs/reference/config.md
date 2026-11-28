@@ -21,6 +21,9 @@ my-talks/
 │   ├── owner/repo/deck/
 │   └── file/deck/                 # a pack's, unpacked again from packs/
 ├── packs/                         # committed: the packs dekc ref pinned
+├── plugins/                       # optional: plugins of the project's own
+│   └── my-plugin/
+│       └── plugin.json
 ├── decks/
 │   └── 2026-04-vite/
 │       ├── script.md
@@ -35,6 +38,7 @@ my-talks/
 │       │   ├── 2026-04-vite.html
 │       │   ├── 2026-04-vite.png
 │       │   ├── 2026-04-vite.pdf
+│       │   ├── 2026-04-vite.pptx
 │       │   ├── 2026-04-vite.mp4
 │       │   ├── 2026-04-vite.vtt
 │       │   ├── 2026-04-vite.chapters.txt
@@ -42,10 +46,14 @@ my-talks/
 │       └── .cache/
 │           ├── voice/
 │           ├── video/
-│           └── shots/
+│           ├── shots/
+│           └── pptx/              # dekc pptx spec: deck.pptx.json, spec.json, parts
 └── .dek/
     ├── schema.json
     ├── slide.d.ts
+    ├── renames.json               # committed: the ids dekc mv renamed
+    ├── marks.json                 # gitignored: the beats marked while rehearsing
+    ├── annotations.json           # gitignored: the notes written in annotate mode
     ├── server.json                # while a dev server for the project runs
     └── servers/                   # ignores itself: dek writes a .gitignore into it
         └── 2026-04-vite.json      # while a dev server for that deck alone runs

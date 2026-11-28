@@ -132,6 +132,14 @@ jobs:
         run: |
           read -ra files <<< "$IN_ORDER"
           bun test --timeout=20000 "${files[@]}"
+      # The agent eval's scenarios with no model: each fails as set up and passes once solved. They
+      # start dek dozens of times and open a browser, so CI's suite skips them; here they run, so a
+      # scenario that no longer means what it checks shows within a day.
+      - name: Run the agent eval's scenarios
+        if: ${{ !cancelled() && (steps.shuffled.outcome == 'success' || steps.shuffled.outcome == 'failure') }}
+        env:
+          AGENT_EVAL_TESTS: "1"
+        run: bun test --timeout=20000 tests/scripts/agent-eval.test.ts
 
   # The suite on macOS. It brings Hiragino, the font the sample themes ask for, so no CJK font is
   # installed; and it is the one run where CoreImage reads back the QR codes dekc draws

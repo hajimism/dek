@@ -58,6 +58,7 @@
     "test": "bun test --parallel=4 --timeout=20000",
     "test:watch": "bun test --watch --timeout=20000",
     "typecheck": "tsc --noEmit",
+    "typecheck:tools": "tsc --noEmit -p tsconfig.tools.json",
     "knip": "knip",
     "schema": "bun scripts/cli-schema.ts",
     "llms": "bun scripts/llms.ts",

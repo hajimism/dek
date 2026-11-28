@@ -11,6 +11,7 @@ const places = [
   ".github/workflows/ci.yml",
   ".github/pull_request_template.md",
   "CONTRIBUTING.md",
+  "AGENTS.md",
   "README.md",
   "README.ja.md",
 ];

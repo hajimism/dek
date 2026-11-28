@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   # A change that narrows what `--json` promises an agent comes in a commit marked breaking, so
-  # release-please does not ship it as a patch (ADR 30). The script imports nothing from
+  # release-please does not ship it as a patch (ADR 31). The script imports nothing from
   # node_modules, so nothing is installed and no dependency's code runs.
   json:
     runs-on: ubuntu-latest

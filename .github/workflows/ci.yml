@@ -84,6 +84,8 @@ jobs:
           "$HOME/.local/bin/rumdl" --version
       - run: bunx biome ci .
       - run: bun run typecheck
+      # The programs tsconfig.json leaves out: scripts/, and dek.pub's end-to-end run and scripts.
+      - run: bun run typecheck:tools
       # Exports, files, and dependencies nothing uses.
       - run: bun run knip
       # Lets Chromium's sandbox start on Ubuntu 24.04, whose AppArmor blocks user namespaces (ADR 29).
@@ -149,26 +151,49 @@ jobs:
       - if: steps.scope.outputs.pub == 'true'
         run: bun install --frozen-lockfile
         working-directory: .
-      - name: Read the Playwright version
+      # Two Playwrights draw here, each with the Chromium of its own version: dek's, which
+      # `dekc pub publish` takes the slides' pictures with in the end-to-end run, and the app's,
+      # which runs its browser tests. The linker is isolated, so each workspace resolves its own,
+      # and the two are the same version only while their ranges happen to meet.
+      - name: Read the Playwright versions
         if: steps.scope.outputs.pub == 'true'
         id: playwright
-        run: echo "version=$(bun -p 'require("playwright/package.json").version')" >> "$GITHUB_OUTPUT"
-        working-directory: .
+        run: |
+          echo "root=$(cd ../.. && bun -p 'require("playwright/package.json").version')" >> "$GITHUB_OUTPUT"
+          echo "pub=$(bun -p 'require("playwright/package.json").version')" >> "$GITHUB_OUTPUT"
       - if: steps.scope.outputs.pub == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-      - name: Install Chromium
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.root }}-${{ steps.playwright.outputs.pub }}
+      - name: Install dek's Chromium
         if: steps.scope.outputs.pub == 'true'
         run: bunx playwright install chromium
         working-directory: .
+      - name: Install the app's Chromium
+        if: steps.scope.outputs.pub == 'true'
+        run: bunx playwright install chromium
       - if: steps.scope.outputs.pub == 'true'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - if: steps.scope.outputs.pub == 'true'
         run: bun run setup
       - if: steps.scope.outputs.pub == 'true'
         run: bun run check
+      # The serve Worker has a tsconfig of its own, which `check` does not read.
+      - if: steps.scope.outputs.pub == 'true'
+        run: bun run check:serve
+      # db/migrations/ is what `void deploy` applies: a change to db/schema.ts with no migration
+      # generated for it would deploy code that reads columns the database does not have.
+      # `git status` and not `git diff`, which does not see a migration that is a new file.
+      - name: Check that db/schema.ts has its migrations
+        if: steps.scope.outputs.pub == 'true'
+        run: |
+          bun run db:generate
+          test -z "$(git status --porcelain -- db/migrations)" || {
+            git status --porcelain -- db/migrations
+            echo "::error::db/schema.ts changed with no migration: run \`bun run db:generate\` in apps/pub and commit db/migrations/"
+            exit 1
+          }
       - if: steps.scope.outputs.pub == 'true'
         run: bun run test
       - if: steps.scope.outputs.pub == 'true'

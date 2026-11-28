@@ -24,6 +24,7 @@ CI runs each of these; run them locally first. On a pull request, CI skips the o
 ```bash
 bunx biome ci .        # format and lint
 bun run typecheck
+bun run typecheck:tools   # scripts/, and dek.pub's end-to-end run and scripts
 bun run knip           # unused files, exports, dependencies
 bun test --timeout=20000 --parallel=4   # every file under tests/setup.ts's default, four at a time
 bun run docs:build     # the docs site
@@ -35,7 +36,9 @@ CI also checks the dek.pub server with these, from `apps/pub/`, on the Node that
 ```bash
 bun run setup          # .env from dev.env, and Void's types
 bun run check          # svelte-check, on TypeScript 6
-bun run test           # unit tests in Node, components in Chromium
+bun run check:serve    # the serve Worker's own tsconfig
+bun run db:generate    # writes nothing unless db/schema.ts changed with no migration; commit what it writes
+bun run test           # unit tests in Node, the stores against D1 and R2 in workerd, components in Chromium
 bun run test:serve     # the serve Worker, in workerd
 bun run build
 bun run test:e2e       # dekc pub against the dev server on Miniflare
@@ -68,7 +71,7 @@ A few APIs are easy to call and hard to call safely, so each one stays in the mo
 
 Tests may use any of them.
 
-Code outside a guard that needs one anyway says why on the line before, in a `// biome-ignore lint/style/noRestrictedImports: <why>` naming what the import brings in, as `src/core/mv.ts` does. `git grep -n 'biome-ignore lint/.*Restricted' src` lists every such exception with its reason; only the guards are overrides in `biome.json`. `tests/core/raw-apis.test.ts` checks that each rule fires outside its guard, that each override is needed, and that no such `biome-ignore` is left with nothing to suppress. The rules read the code as written, so some ways around them slip past: `Bun.file(path).write()`, `.writer()`, or `.delete()`; `import * as bun from "bun"`; `globalThis.Bun.spawn`; and a request through `node:http`, `node:https`, or `node:net`. `scripts/` is not linted at all.
+Code outside a guard that needs one anyway says why on the line before, in a `// biome-ignore lint/style/noRestrictedImports: <why>` naming what the import brings in, as `src/core/mv.ts` does. `git grep -n 'biome-ignore lint/.*Restricted' src` lists every such exception with its reason; only the guards are overrides in `biome.json`. `tests/core/raw-apis.test.ts` checks that each rule fires outside its guard, that each override is needed, and that no such `biome-ignore` is left with nothing to suppress. The rules read the code as written, so some ways around them slip past: `Bun.file(path).write()`, `.writer()`, or `.delete()`; `import * as bun from "bun"`; `globalThis.Bun.spawn`; and a request through `node:http`, `node:https`, or `node:net`. `scripts/` is linted and formatted, but these rules do not reach it: they are overrides for `src/`.
 
 ## Nightly checks
 
@@ -98,7 +101,7 @@ The report is `report.md` and `report.json` under `.cache/agent-eval/<time>/` (o
 - whether the agent ran a command a hint named, and whether that command worked;
 - refused tool calls: such a run measured the agent's permissions, not dek, so widen `--agent`.
 
-A run costs model usage and takes minutes, so it is never run in CI; one run is an anecdote, so compare a few before and after. Once a release commit is in, keep a record: `bun scripts/agent-eval.ts --runs 3 --record evals/agent/results` also writes `evals/agent/results/<date>-v<version>.json`, the commit measured and each scenario's passes with the median time, `dekc` runs, repeats, errors left, and warnings left, and the errors that came without a hint. It holds no paths and nothing the agent wrote, so commit it as it is; [`evals/agent/results/`](./evals/agent/results/) says how to read the records together. To add a scenario, give it a known solution as well: `AGENT_EVAL_TESTS=1 bun test --timeout=20000 tests/scripts/agent-eval.test.ts` checks that every scenario fails as set up and passes once solved, with no model. Without the variable, `bun test --timeout=20000` runs only the report's unit tests and skips these, which take several minutes and a browser.
+A run costs model usage and takes minutes, so it is never run in CI; one run is an anecdote, so compare a few before and after. Once a release commit is in, keep a record: `bun scripts/agent-eval.ts --runs 3 --record evals/agent/results` also writes `evals/agent/results/<date>-v<version>.json`, the commit measured and each scenario's passes with the median time, `dekc` runs, repeats, errors left, and warnings left, and the errors that came without a hint. It holds no paths and nothing the agent wrote, so commit it as it is; [`evals/agent/results/`](./evals/agent/results/) says how to read the records together. To add a scenario, give it a known solution as well: `AGENT_EVAL_TESTS=1 bun test --timeout=20000 tests/scripts/agent-eval.test.ts` checks that every scenario fails as set up and passes once solved, with no model. Without the variable, `bun test --timeout=20000` runs only the report's unit tests and skips these, which start dek dozens of times and open a browser; the nightly workflow runs them.
 
 ## Working on dek with Claude Code
 

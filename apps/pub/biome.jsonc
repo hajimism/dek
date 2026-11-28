@@ -7,6 +7,10 @@
     "includes": ["**", "!db/migrations", "!.void", "!.cloudflare", "!infra/.alchemy"]
   },
   "overrides": [
+    // Biome reads a component's <script> and not its markup, so it would call what only the markup
+    // uses unused, and a `let` the markup binds a `const`: those rules are off for components, and
+    // svelte-check, in `bun run check`, is what says a component names something that is not
+    // there. Nothing formats a component: Biome's formatter is off for it, and no other is set up.
     {
       "includes": ["**/*.svelte"],
       "linter": {

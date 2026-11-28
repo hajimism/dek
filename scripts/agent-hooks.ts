@@ -87,6 +87,9 @@ async function changedFiles(): Promise<string[]> {
   );
 }
 
+/** A terminal color code, written by its number so the pattern holds no control character. */
+const ANSI_COLOR = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
+
 /** Changes with the files, and with which tests run over them. */
 function stateKey(changed: readonly string[], run: readonly string[]): string {
   const hasher = new Bun.CryptoHasher("sha256");
@@ -107,7 +110,7 @@ export function failureReport(
   run: readonly string[],
   command: readonly string[],
 ): string {
-  const lines = output.replace(/\x1b\[[0-9;]*m/g, "").split("\n");
+  const lines = output.replace(ANSI_COLOR, "").split("\n");
   // A failed test's line, without the time it took.
   const failed = [
     ...new Set(
