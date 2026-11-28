@@ -657,9 +657,36 @@ function isPptxSlide(value: unknown): value is PptxResponse["slides"][number] {
     isArrayOf(layers, isPptxLayer) &&
     (picture === undefined || typeof picture === "boolean") &&
     (background === undefined || isFill(background)) &&
-    (theme === undefined || (Boolean(theme) && typeof theme === "object")) &&
-    (outline === undefined || (Boolean(outline) && typeof outline === "object")) &&
-    (parts === undefined || Array.isArray(parts))
+    (theme === undefined || isPageTheme(theme)) &&
+    (outline === undefined || isRecord(outline)) &&
+    (parts === undefined || isArrayOf(parts, isSpecPart))
+  );
+}
+
+/** An object that is no array: what a guard may read fields of. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function isPageTheme(value: unknown): boolean {
+  if (!isRecord(value) || !isRecord(value.colors) || !isRecord(value.fonts)) {
+    return false;
+  }
+  return (
+    Object.values(value.colors).every((color) => isArrayOf(color, isNumber)) &&
+    Object.values(value.fonts).every(
+      (font) =>
+        isRecord(font) && isString(font.family) && isString(font.latin) && isString(font.ea),
+    )
+  );
+}
+
+function isSpecPart(value: unknown): value is PptxSpecPart {
+  return (
+    isRecord(value) &&
+    isNumber(value.node) &&
+    isString(value.png) &&
+    (value.pseudo === undefined || value.pseudo === "before" || value.pseudo === "after")
   );
 }
 
@@ -710,6 +737,9 @@ function isPptxLayer(value: unknown): value is PptxLayer<PptxPictureFile> {
         at &&
         isNumber(layer.radius) &&
         (layer.fill === undefined || isPaint(layer.fill)) &&
+        (layer.outline === undefined || isShapeOutline(layer.outline)) &&
+        (layer.shadow === undefined || isShapeShadow(layer.shadow)) &&
+        (layer.rotate === undefined || isNumber(layer.rotate)) &&
         isArrayOf(layer.layers, isPptxLayer) &&
         (layer.text === undefined || isShapeText(layer.text))
       );
@@ -726,21 +756,52 @@ function isPaint(value: unknown): boolean {
   return isArrayOf(color, isNumber) && isNumber(alpha);
 }
 
+function isShapeOutline(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    isNumber(value.width) &&
+    isPaint(value.paint) &&
+    (value.dash === undefined || value.dash === "dash" || value.dash === "dot")
+  );
+}
+
+function isShapeShadow(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    ["x", "y", "blur"].every((key) => isNumber(value[key])) &&
+    isPaint(value.paint)
+  );
+}
+
+const ALIGNS = new Set(["left", "center", "right", "justify"]);
+
 function isShapeText(value: unknown): boolean {
-  if (!value || typeof value !== "object") {
+  if (!isRecord(value)) {
     return false;
   }
-  const { inset, paragraphs } = value as Record<string, unknown>;
+  const { inset, wrap, paragraphs } = value;
   return (
-    Boolean(inset) &&
-    typeof inset === "object" &&
-    isArrayOf(paragraphs, (paragraph: unknown): paragraph is object => {
-      if (!paragraph || typeof paragraph !== "object") {
-        return false;
-      }
-      const { runs, lineHeight } = paragraph as Record<string, unknown>;
-      return isNumber(lineHeight) && isArrayOf(runs, isPptxRun);
-    })
+    isRecord(inset) &&
+    ["left", "top", "right", "bottom"].every((side) => isNumber(inset[side])) &&
+    typeof wrap === "boolean" &&
+    isArrayOf(paragraphs, isParagraph)
+  );
+}
+
+function isParagraph(value: unknown): value is object {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const { align, bullet, runs } = value;
+  return (
+    isString(align) &&
+    ALIGNS.has(align) &&
+    ["lineHeight", "spaceBefore", "marginLeft", "marginRight", "indent"].every((key) =>
+      isNumber(value[key]),
+    ) &&
+    (bullet === undefined ||
+      (isRecord(bullet) && (isString(bullet.char) || isNumber(bullet.startAt)))) &&
+    isArrayOf(runs, isPptxRun)
   );
 }
 

@@ -1,4 +1,4 @@
-import type { Diagnostic } from "./diagnostic.ts";
+import type { Diagnostic, Severity } from "./diagnostic.ts";
 import type { PptxJson, PptxJsonLayer } from "./pptx-json.ts";
 import { tableBox, tableGrid } from "./pptx-package.ts";
 import type { PptxSpec, PptxSpecNode } from "./pptx-spec.ts";
@@ -8,6 +8,30 @@ import type { PptxSpec, PptxSpecNode } from "./pptx-spec.ts";
 // slide, its text, its title in PowerPoint's outline, or a layer they cannot see. Warnings are
 // what keeps the file from being one they edit as their own: the slide's picture of the rest,
 // and text set a line a box.
+
+/**
+ * Every finding `dekc pptx --from` reports, with how grave it is: the one place either is
+ * written. They are not lint rules: `dekc lint` never reports one, and no `DEK` code or scope is
+ * theirs, so they are kept apart from `RULES`. The CLI reference lists them from here.
+ */
+export const PPTX_RULES = {
+  "pptx-slides": "error",
+  "pptx-title": "error",
+  "pptx-text": "error",
+  "pptx-bounds": "error",
+  "pptx-place": "warning",
+  "pptx-fit": "warning",
+  "pptx-picture": "warning",
+  "pptx-lines": "warning",
+  "pptx-notes": "warning",
+} as const satisfies Record<`pptx-${string}`, Severity>;
+
+type PptxRule = keyof typeof PPTX_RULES;
+
+/** A finding by its ID, its severity read from `PPTX_RULES` and set right after the ID. */
+function finding(id: PptxRule, rest: Omit<Diagnostic, "id" | "severity">): Diagnostic {
+  return { id, severity: PPTX_RULES[id], ...rest };
+}
 
 /** A slide that keeps a picture of the rest of itself, which the rebuild is for. */
 const PICTURE = "pptx-picture";
@@ -40,19 +64,19 @@ export function checkPptxJson(json: PptxJson, spec: PptxSpec): Diagnostic[] {
   if (want.join("\n") !== have.join("\n")) {
     const missing = want.filter((slug) => !have.includes(slug));
     const extra = have.filter((slug) => !want.includes(slug));
-    diagnostics.push({
-      id: "pptx-slides",
-      severity: "error",
-      message:
-        missing.length + extra.length > 0
-          ? `the file's slides are not the deck's: ${[
-              ...(missing.length > 0 ? [`missing ${missing.join(", ")}`] : []),
-              ...(extra.length > 0 ? [`not in the deck ${extra.join(", ")}`] : []),
-            ].join("; ")}`
-          : "the file's slides are the deck's in another order",
-      hint: "keep one slide per section of script.md, in its order, each with its section's id as slug",
-      data: { want, have },
-    });
+    diagnostics.push(
+      finding("pptx-slides", {
+        message:
+          missing.length + extra.length > 0
+            ? `the file's slides are not the deck's: ${[
+                ...(missing.length > 0 ? [`missing ${missing.join(", ")}`] : []),
+                ...(extra.length > 0 ? [`not in the deck ${extra.join(", ")}`] : []),
+              ].join("; ")}`
+            : "the file's slides are the deck's in another order",
+        hint: "keep one slide per section of script.md, in its order, each with its section's id as slug",
+        data: { want, have },
+      }),
+    );
   }
   const { width, height } = json.size;
   for (const slide of json.slides) {
@@ -64,70 +88,70 @@ export function checkPptxJson(json: PptxJson, spec: PptxSpec): Diagnostic[] {
     const layers = flatten(slide.layers);
     const titles = layers.filter((layer) => layer.kind === "prose" && layer.title === true);
     if (titles.length === 0) {
-      diagnostics.push({
-        id: "pptx-title",
-        severity: "error",
-        slug,
-        message: `no layer is the slide's title "${reference.title}"`,
-        hint: 'set the heading as a prose layer with "title": true, outside any shape',
-      });
+      diagnostics.push(
+        finding("pptx-title", {
+          slug,
+          message: `no layer is the slide's title "${reference.title}"`,
+          hint: 'set the heading as a prose layer with "title": true, outside any shape',
+        }),
+      );
     } else if (titles.length > 1) {
-      diagnostics.push({
-        id: "pptx-title",
-        severity: "error",
-        slug,
-        message: `${titles.length} layers are the slide's title; PowerPoint lists a slide by one`,
-        hint: 'keep "title": true on the heading alone',
-      });
+      diagnostics.push(
+        finding("pptx-title", {
+          slug,
+          message: `${titles.length} layers are the slide's title; PowerPoint lists a slide by one`,
+          hint: 'keep "title": true on the heading alone',
+        }),
+      );
     } else if (titles.some((layer) => inkOf(layer) === "")) {
-      diagnostics.push({
-        id: "pptx-title",
-        severity: "error",
-        slug,
-        message: `the slide's title holds no text, so PowerPoint shows its prompt there instead of "${reference.title}"`,
-        hint: "set the heading's text in the title layer",
-      });
+      diagnostics.push(
+        finding("pptx-title", {
+          slug,
+          message: `the slide's title holds no text, so PowerPoint shows its prompt there instead of "${reference.title}"`,
+          hint: "set the heading's text in the title layer",
+        }),
+      );
     }
     const { missing, moved } = findText(reference.outline, layers);
     if (moved.length > 0) {
-      diagnostics.push({
-        id: "pptx-place",
-        severity: "warning",
-        slug,
-        message: `${moved.length} of the slide's texts are in a layer away from where the slide shows them: ${moved
-          .slice(0, 3)
-          .map((text) => `"${clip(text)}"`)
-          .join(", ")}${moved.length > 3 ? ", …" : ""}`,
-        hint: "set each in a layer over the box the outline gives it",
-        data: { texts: moved },
-      });
+      diagnostics.push(
+        finding("pptx-place", {
+          slug,
+          message: `${moved.length} of the slide's texts are in a layer away from where the slide shows them: ${moved
+            .slice(0, 3)
+            .map((text) => `"${clip(text)}"`)
+            .join(", ")}${moved.length > 3 ? ", …" : ""}`,
+          hint: "set each in a layer over the box the outline gives it",
+          data: { texts: moved },
+        }),
+      );
     }
     if (missing.length > 0) {
-      diagnostics.push({
-        id: "pptx-text",
-        severity: "error",
-        slug,
-        message: `${missing.length} of the slide's texts are in no layer: ${missing
-          .slice(0, 3)
-          .map((text) => `"${clip(text)}"`)
-          .join(", ")}${missing.length > 3 ? ", …" : ""}`,
-        hint: "set each as text in a prose, text, or shape layer, or a table's cell, as it reads on the slide",
-        data: { missing },
-      });
+      diagnostics.push(
+        finding("pptx-text", {
+          slug,
+          message: `${missing.length} of the slide's texts are in no layer: ${missing
+            .slice(0, 3)
+            .map((text) => `"${clip(text)}"`)
+            .join(", ")}${missing.length > 3 ? ", …" : ""}`,
+          hint: "set each as text in a prose, text, or shape layer, or a table's cell, as it reads on the slide",
+          data: { missing },
+        }),
+      );
     }
     const unfit = findUnfit(reference.outline, layers);
     if (unfit.length > 0) {
-      diagnostics.push({
-        id: "pptx-fit",
-        severity: "warning",
-        slug,
-        message: `${unfit.length} of the slide's one-line texts will wrap in PowerPoint, which sets them wider than the browser: ${unfit
-          .slice(0, 3)
-          .map((each) => `"${clip(each.text)}" needs ${each.needs} px of ${each.width}`)
-          .join(", ")}${unfit.length > 3 ? ", …" : ""}`,
-        hint: "widen each box, or a table cell's column, to what it needs and move what follows it on its row, or let it wrap where the box below leaves room",
-        data: { texts: unfit },
-      });
+      diagnostics.push(
+        finding("pptx-fit", {
+          slug,
+          message: `${unfit.length} of the slide's one-line texts will wrap in PowerPoint, which sets them wider than the browser: ${unfit
+            .slice(0, 3)
+            .map((each) => `"${clip(each.text)}" needs ${each.needs} px of ${each.width}`)
+            .join(", ")}${unfit.length > 3 ? ", …" : ""}`,
+          hint: "widen each box, or a table cell's column, to what it needs and move what follows it on its row, or let it wrap where the box below leaves room",
+          data: { texts: unfit },
+        }),
+      );
     }
     const off = layers.filter((layer) => {
       const box = boxOf(layer);
@@ -139,14 +163,14 @@ export function checkPptxJson(json: PptxJson, spec: PptxSpec): Diagnostic[] {
       );
     });
     if (off.length > 0) {
-      diagnostics.push({
-        id: "pptx-bounds",
-        severity: "error",
-        slug,
-        message: `${off.length} layer${off.length === 1 ? " lies" : "s lie"} past the slide's edge (${width}×${height})`,
-        hint: "move or shrink each into the slide",
-        data: { boxes: off.map((layer) => boxOf(layer)) },
-      });
+      diagnostics.push(
+        finding("pptx-bounds", {
+          slug,
+          message: `${off.length} layer${off.length === 1 ? " lies" : "s lie"} past the slide's edge (${width}×${height})`,
+          hint: "move or shrink each into the slide",
+          data: { boxes: off.map((layer) => boxOf(layer)) },
+        }),
+      );
     }
     const covers = layers.filter(
       (layer) =>
@@ -155,51 +179,51 @@ export function checkPptxJson(json: PptxJson, spec: PptxSpec): Diagnostic[] {
         !shownPicture(reference.outline, layer, width * height),
     );
     if (covers.length > 0) {
-      diagnostics.push({
-        id: PICTURE,
-        severity: "warning",
-        slug,
-        message: `a picture covers the slide (${covers.map((layer) => (layer.kind === "picture" ? layer.file : "")).join(", ")})`,
-        hint: "set it as the slide's backdrop if it is decoration, or draw what it shows as shapes",
-      });
+      diagnostics.push(
+        finding(PICTURE, {
+          slug,
+          message: `a picture covers the slide (${covers.map((layer) => (layer.kind === "picture" ? layer.file : "")).join(", ")})`,
+          hint: "set it as the slide's backdrop if it is decoration, or draw what it shows as shapes",
+        }),
+      );
     }
     if (slide.backdrop?.startsWith(`${SPEC_PICTURES}/`)) {
-      diagnostics.push({
-        id: PICTURE,
-        severity: "warning",
-        slug,
-        message: `the slide's backdrop is a picture dekc pptx drew of it (${slide.backdrop})`,
-        hint: "set the slide node's part as the backdrop, and lay what the picture showed over it",
-      });
+      diagnostics.push(
+        finding(PICTURE, {
+          slug,
+          message: `the slide's backdrop is a picture dekc pptx drew of it (${slide.backdrop})`,
+          hint: "set the slide node's part as the backdrop, and lay what the picture showed over it",
+        }),
+      );
     }
     if (slide.picture) {
-      diagnostics.push({
-        id: PICTURE,
-        severity: "warning",
-        slug,
-        message: `the slide keeps a picture of everything not laid over it (${slide.picture})`,
-        hint: "draw what is left as shapes, or lay its parts from spec.json as pictures, and drop picture",
-      });
+      diagnostics.push(
+        finding(PICTURE, {
+          slug,
+          message: `the slide keeps a picture of everything not laid over it (${slide.picture})`,
+          hint: "draw what is left as shapes, or lay its parts from spec.json as pictures, and drop picture",
+        }),
+      );
     }
     const lines = layers.filter((layer) => layer.kind === "text").length;
     if (lines > 0) {
-      diagnostics.push({
-        id: "pptx-lines",
-        severity: "warning",
-        slug,
-        message: `${lines} text layer${lines === 1 ? " sets" : "s set"} a line a box`,
-        hint: "set each block as one prose layer that PowerPoint wraps",
-        data: { lines },
-      });
+      diagnostics.push(
+        finding("pptx-lines", {
+          slug,
+          message: `${lines} text layer${lines === 1 ? " sets" : "s set"} a line a box`,
+          hint: "set each block as one prose layer that PowerPoint wraps",
+          data: { lines },
+        }),
+      );
     }
     if (!slide.notes?.trim() && reference.notes.trim()) {
-      diagnostics.push({
-        id: "pptx-notes",
-        severity: "warning",
-        slug,
-        message: "the slide's notes are empty though the script speaks to it",
-        hint: "set notes to the slide's notes in spec.json",
-      });
+      diagnostics.push(
+        finding("pptx-notes", {
+          slug,
+          message: "the slide's notes are empty though the script speaks to it",
+          hint: "set notes to the slide's notes in spec.json",
+        }),
+      );
     }
   }
   return diagnostics;

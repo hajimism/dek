@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import { join } from "node:path";
 import {
   hexOf,
   layersFromJson,
   layersToJson,
+  PPTX_SCHEMA_PATH,
   pptxJsonSchema,
+  pptxJsonSchemaText,
   rgbOf,
 } from "../../src/core/pptx-json.ts";
 import type { PptxLayer, PptxParagraph, PptxRun } from "../../src/core/pptx-package.ts";
@@ -306,5 +309,14 @@ describe("deck.pptx.json", () => {
     expect(JSON.stringify(over.error?.issues)).toContain("row 2 has a cell past its last column");
     const below = parse([{ height: 30, cells: [{ rowSpan: 2 }, {}] }]);
     expect(JSON.stringify(below.error?.issues)).toContain("past the table's last row");
+  });
+});
+
+describe("the published schema", () => {
+  test("is the one the code states", async () => {
+    const published = await Bun.file(join(import.meta.dir, "..", "..", PPTX_SCHEMA_PATH))
+      .text()
+      .catch(() => "");
+    expect(published, "run `bun run schema` and commit the result").toBe(pptxJsonSchemaText());
   });
 });

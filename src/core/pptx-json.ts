@@ -789,3 +789,14 @@ export function pptxJsonFiles(json: PptxJson): Array<{ path: string; where: stri
   });
   return files;
 }
+
+/** Where the docs site publishes the shape of deck.pptx.json, as `bun run schema` writes it. */
+export const PPTX_SCHEMA_PATH = "docs/public/deck.pptx.schema.json";
+
+/**
+ * The shape of deck.pptx.json as a JSON Schema, as the file is written: what `dekc pptx spec`
+ * puts beside the JSON for an editor to check against, and what the docs site publishes.
+ */
+export function pptxJsonSchemaText(): string {
+  return `${JSON.stringify(z.toJSONSchema(pptxJsonSchema, { io: "input" }), null, 2)}\n`;
+}

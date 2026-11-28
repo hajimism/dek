@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import type { Diagnostic } from "./diagnostic.ts";
+import type { Diagnostic, Skipped } from "./diagnostic.ts";
 import { DekError } from "./error.ts";
 import { type DistOptions, distFile } from "./path.ts";
 import { askPlaywright, PLAYWRIGHT_INSTALL, type PlaywrightRunner } from "./playwright.ts";
@@ -26,7 +26,7 @@ import { zipFiles } from "./zip.ts";
  * A check `dekc pptx --from` did not run: against the deck, which needs a spec.json as new as
  * the deck, or the shots, which need Quick Look and Playwright.
  */
-export type PptxSkipped = { check: "pptx"; reason: string; hint?: string };
+export type PptxSkipped = Pick<Skipped, "reason" | "hint"> & { check: "pptx" };
 
 export type PptxFromResult = {
   outPath: string;
