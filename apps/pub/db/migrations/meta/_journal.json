@@ -8,6 +8,13 @@
       "when": 1794725442815,
       "tag": "20261115065042_groovy_tomas",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1795909196767,
+      "tag": "20261128233956_quiet_whistler",
+      "breakpoints": true
     }
   ]
 }
