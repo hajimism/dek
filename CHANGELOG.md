@@ -2,6 +2,48 @@
 
 Release notes for `@hajimism/dek`. From 0.1.0 on, release-please writes this file from the Conventional Commits on `main`.
 
+## [0.8.1](https://github.com/hajimism/dek/compare/v0.8.0...v0.8.1) (2026-11-29)
+
+
+### Features
+
+* give the deck's page on the dev server as url in dekc goto and dekc current ([47e8300](https://github.com/hajimism/dek/commit/47e8300c26276846e8bba756fca9d790c77b570d))
+* run one dev server for each deck, side by side ([b5db991](https://github.com/hajimism/dek/commit/b5db9910f342d53596fbdb198abaacd6e1bff78e))
+* run one dev server for each deck, side by side ([28d8227](https://github.com/hajimism/dek/commit/28d82270e586ee9770ff858dc090a1f902a3e844))
+
+
+### Bug Fixes
+
+* **cli:** validate pub publish before mutations and scope unsandboxed tracking ([4aa2e32](https://github.com/hajimism/dek/commit/4aa2e32f9a2c114e38e5e9d9faab66b588a96b8f)), closes [#170](https://github.com/hajimism/dek/issues/170) [#176](https://github.com/hajimism/dek/issues/176)
+* draw the files theme.css and a slide's stylesheet load in shots, visual lint, and pptx ([5d5e5b6](https://github.com/hajimism/dek/commit/5d5e5b69807cca2682ff71b6f860c26b99609698))
+* keep a deck to one dev server through a raced lock and an unparsed script ([9778594](https://github.com/hajimism/dek/commit/9778594e9bb1b66a8354aea354b2c4ddd7e15a8e))
+* **plugin:** refuse third-party page declarations and align plugin-api with runtime ([2ae212c](https://github.com/hajimism/dek/commit/2ae212c7fe32d46a72cb0ad0e116d522a6efe810)), closes [#178](https://github.com/hajimism/dek/issues/178)
+* **pptx:** write a finding's severity once, publish deck.pptx.json's schema, and check all of a worker's answer ([093b71a](https://github.com/hajimism/dek/commit/093b71a9fa2e2ced33c3dcde3ed7f9646e6849e4))
+* **pptx:** write a finding's severity once, publish deck.pptx.json's schema, and check all of a worker's answer ([a25661f](https://github.com/hajimism/dek/commit/a25661f83e5c614e2ad8f43338bdc75e8ea32d01)), closes [#177](https://github.com/hajimism/dek/issues/177)
+* **pub:** add the unique device-code indexes Better Auth 1.7.27 declares ([62e9813](https://github.com/hajimism/dek/commit/62e981302b45ed8b95e5f8aff9879c09cf7e28f9))
+* **pub:** align vitest and the Vite alias with vite-plus 1.7 ([c67cda3](https://github.com/hajimism/dek/commit/c67cda31061321ccb113c60642596a77629018f1))
+* **pub:** bound a version's manifest and every JSON body by their bytes ([0dba195](https://github.com/hajimism/dek/commit/0dba1958f353e6c67bc80c6994f4c0582a777a46))
+* **pub:** bound a version's manifest and every JSON body by their bytes ([6b8cb45](https://github.com/hajimism/dek/commit/6b8cb45f06f0272e068e8ee9427a1927e5a09548)), closes [#173](https://github.com/hajimism/dek/issues/173)
+* **pub:** tighten protocol negotiation, share wire contracts, and return invited from POST grants ([e0adc11](https://github.com/hajimism/dek/commit/e0adc1154688a2e6e03227fac1133c78864b8116)), closes [#171](https://github.com/hajimism/dek/issues/171)
+* **pub:** write no row under a deleted deck, and read a list's cards in one query ([25614c5](https://github.com/hajimism/dek/commit/25614c5144ad4ee726edd1afaafbbc6a6b8fc22b))
+* **pub:** write no row under a deleted deck, and read a list's cards in one query ([fe2f340](https://github.com/hajimism/dek/commit/fe2f34093d1fc415d36734244b78ddd90f72d386)), closes [#172](https://github.com/hajimism/dek/issues/172) [#174](https://github.com/hajimism/dek/issues/174)
+* resolve CSS URL rewriting, pub publish pre-flight validation, and unsandboxed contract tracking ([6dacbf0](https://github.com/hajimism/dek/commit/6dacbf016cf04159adf475726b61b00d1bfb62a9))
+* resolve plugin-api page/rule validation and dek.pub protocol gaps ([185c0d7](https://github.com/hajimism/dek/commit/185c0d707af134e9b2cadbf262327348519b2f89))
+* say the dev server is not running when its lock points at nothing ([7eabfa7](https://github.com/hajimism/dek/commit/7eabfa773ebc149f7f9034511a41d2ddeb67e470))
+* say what a running dev server lacks of what a second start asked for ([594b6dc](https://github.com/hajimism/dek/commit/594b6dcc82a98f3116be384d51b77dd5eed80c78))
+* start over a lock whose server is gone though another process has its pid ([f457ca6](https://github.com/hajimism/dek/commit/f457ca6fe00bb070606a2c846b705aed53d1d0c1))
+* stop what dek started when dek is stopped, and write dist files whole ([d1aa4c8](https://github.com/hajimism/dek/commit/d1aa4c87738ec4c235649126fd227bfd80fea3a5))
+* stop what dek started when dek is stopped, and write dist files whole ([338f689](https://github.com/hajimism/dek/commit/338f689d5c5f70d226fdc7b46d0181a653edf65e)), closes [#175](https://github.com/hajimism/dek/issues/175)
+* take a path with no link in it as written, whatever name its file answers to ([a8e4a7e](https://github.com/hajimism/dek/commit/a8e4a7eba17be6baadd3a6610bb8c1a92e9f18b4))
+* take a path with no link in it as written, whatever name its file answers to ([a0ed319](https://github.com/hajimism/dek/commit/a0ed319d7337c72da05bdcc2c26c54e38001ce11))
+
+
+### Documentation
+
+* polish Japanese docs, sample decks, and dek-words rules ([5ad4416](https://github.com/hajimism/dek/commit/5ad4416ce02f7d6c459db52bdff401f9d1258c3b))
+* polish Japanese documentation and fix dekc command typos ([f156b3b](https://github.com/hajimism/dek/commit/f156b3b987c54231b36192a52a4569a31d889d15))
+* **sample:** polish sample decks and extend dek-words rules ([5e8f03f](https://github.com/hajimism/dek/commit/5e8f03f30e5e212b0e142eebb5d23228f5fbdd99))
+
 ## [0.8.0](https://github.com/hajimism/dek/compare/v0.7.0...v0.8.0) (2026-11-19)
 
 
