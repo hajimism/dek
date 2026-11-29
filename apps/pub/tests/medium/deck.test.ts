@@ -14,6 +14,8 @@ import {
 } from "@schema";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { db, eq, sql } from "void/db";
+import { IDS_PER_QUERY } from "../../src/common/chunks.ts";
+import { newDeckId } from "../../src/common/ids.ts";
 import { sharePatch } from "../../src/model/deck/deck.ts";
 import { DECK_ROWS } from "../../src/model/deck/deletion.ts";
 import { grantsNaming } from "../../src/model/deck/grant/grant.ts";
@@ -195,14 +197,22 @@ describe("what lists read of a deck", () => {
   });
 
   it("reads more decks than one statement binds", async () => {
-    const made = [];
-    for (let i = 0; i < 95; i += 1) {
-      const deck = await createDeck(owner, `many-${i}`, "Many");
-      await db.insert(versions).values(versionRow(deck.id, 1));
-      await db.update(decks).set({ currentVersion: 1 }).where(eq(decks.id, deck.id));
-      made.push(deck.id);
-    }
-    expect((await briefsOf(made)).size).toBe(95);
+    // The rows go in as one batch: made one by one through createDeck, they took long enough on
+    // a busy runner to time the test out.
+    const made = Array.from({ length: IDS_PER_QUERY + 5 }, () => newDeckId());
+    const rows = made.flatMap((id, i) => [
+      db.insert(decks).values({
+        id,
+        ownerId: owner.id,
+        slug: `many-${i}`,
+        title: "Many",
+        visibility: "team",
+        currentVersion: 1,
+      }),
+      db.insert(versions).values(versionRow(id, 1)),
+    ]);
+    await db.batch(rows as [(typeof rows)[number], ...typeof rows]);
+    expect((await briefsOf(made)).size).toBe(made.length);
   });
 
   it("counts among the newest public decks only those with a version", async () => {
