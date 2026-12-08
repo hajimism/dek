@@ -57,6 +57,10 @@ describe("a public deck", () => {
     expect(csp).toContain("connect-src 'none'");
     expect(csp).toContain("form-action 'none'");
   });
+
+  it("names no page it was opened from, which may carry a link talk's key", async () => {
+    expect((await get("/v/1/")).headers.get("referrer-policy")).toBe("no-referrer");
+  });
 });
 
 describe("a deck that is not public", () => {

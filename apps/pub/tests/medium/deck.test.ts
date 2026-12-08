@@ -64,6 +64,17 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it("keeps foreign keys out of dek.pub's own tables after migration", async () => {
+  // The account and session tables belong to Better Auth. For dek.pub's tables a guarded
+  // insert checks the parent without cascading away data when D1 rebuilds a table.
+  const { results } = await env.DB.prepare(
+    `select t.name as child, fk."table" as parent from sqlite_master t
+     join pragma_foreign_key_list(t.name) fk
+     where t.type = 'table' and t.name not in ('account', 'session')`,
+  ).all();
+  expect(results).toEqual([]);
+});
+
 describe("the access file", () => {
   it("follows the row as a deck is made public, then private", async () => {
     const deck = await publishedDeck();

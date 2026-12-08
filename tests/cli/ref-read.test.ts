@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, realpathSync } from "node:fs";
 import { chmod, mkdir, readdir, rename, symlink, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
+import { COMMANDS } from "../../src/cli/commands.ts";
 import { parseCommandLine } from "../../src/cli/flags.ts";
 import { initCommand } from "../../src/cli/init.ts";
 import { lsCommand } from "../../src/cli/ls.ts";
@@ -443,6 +444,15 @@ describe("what a ref holds that a person cannot see", () => {
 });
 
 describe("refs are read-only", () => {
+  // A command that reads a ref draws it only in the sandbox with the network off, and reports
+  // what in it a person cannot see; a fifth one is added here once it does both.
+  test("only ls, show, shot and theme take a ref", () => {
+    const readers = Object.entries(COMMANDS)
+      .filter(([, spec]) => "refs" in spec && spec.refs)
+      .map(([name]) => name);
+    expect(readers.sort()).toEqual(["ls", "shot", "show", "theme"]);
+  });
+
   test("every command takes a ref name as its deck, so resolveScope refuses it", async () => {
     await withTempProject(project, async (root) => {
       const cases: Array<[string, string[]]> = [
