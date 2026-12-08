@@ -19,7 +19,7 @@ From the repository, run the CLI as `bun src/cli.ts`, or work in `sample/`, whic
 
 ## Before you open a pull request
 
-CI runs each of these; run them locally first. On a pull request, CI skips the ones the changed files cannot reach: a change only under `apps/pub/` skips dek's tests, the docs build and the package check, and one only to the docs, the ADRs or dek's tests skips dek.pub's checks below. `main` runs them all ([ADR 91](./adr/0091-run-only-the-ci-checks-a-pull-request-s-files-need-and-every-check-on-main.md)).
+CI runs each of these; run them locally first. On a pull request, CI skips the ones the changed files cannot reach: a change only under `apps/pub/` skips dek's tests, the docs build and the package check, and one only to the docs, the records in `adr/` or dek's tests skips dek.pub's checks below. `main` runs them all, so what one check let through, the next run on main catches.
 
 ```bash
 bunx biome ci .        # format and lint
@@ -47,12 +47,12 @@ bun run test:e2e       # dekc pub against the dev server on Miniflare
 - **Agents are users.** Read the [Agent Usability Criteria](https://hajimism.github.io/dek/guide/agent-criteria.html) before changing a command, a diagnostic, or a convention.
 - **Docs come in two languages.** A change to `docs/` or a README lands in both English and Japanese.
 - **The command is `dekc`.** Write the product, the package, and its files as dek; write anything you type to run it as `dekc`.
-- If you change the shape of a command's `--json`, run `bun run schema` and commit the result. A change that takes away or loosens what a command prints is breaking: CI fails the pull request unless a commit is marked with `!`, and fails `main` when a squash merge leaves the mark out of the commit it makes ([ADR 31](./adr/0031-fail-a-pull-request-that-narrows-json-without-a-commit-marked-breaking.md)), and `bun scripts/schema-compat.ts origin/main` lists such changes before you push.
+- If you change the shape of a command's `--json`, run `bun run schema` and commit the result. A change that takes away or loosens what a command prints is breaking: CI fails the pull request unless a commit is marked with `!`, and fails `main` when a squash merge leaves the mark out of the commit it makes, and `bun scripts/schema-compat.ts origin/main` lists such changes before you push.
 - If you add or change a command, a lint rule, or a docs page's `description`, run `bun run llms` and commit `docs/public/llms.txt`.
 
 ## Tests with generated inputs
 
-Some tests check a property over inputs [fast-check](https://fast-check.dev) generates: stylesheets, attribute values, TOML documents, and sequences of what the dev server is asked to do ([ADR 26](./adr/0026-check-scanners-and-server-state-over-generated-inputs-with-fast-check.md)). Each run of `bun test --timeout=20000` starts them from a new seed. One that fails prints the input it shrank the failure to, what that input failed on, and the line that replays it:
+Some tests check a property over inputs [fast-check](https://fast-check.dev) generates: stylesheets, attribute values, TOML documents, and sequences of what the dev server is asked to do. Each run of `bun test --timeout=20000` starts them from a new seed. One that fails prints the input it shrank the failure to, what that input failed on, and the line that replays it:
 
 ```bash
 FC_SEED=1234 FC_PATH=0:1:2 bun test --timeout=20000 tests/core/css-scan.test.ts -t 'closes every block where it was closed'
@@ -70,6 +70,11 @@ A few APIs are easy to call and hard to call safely, so each one stays in the mo
 - **Fetching** (`fetch`): no one module. Each call has a deadline, an `AbortSignal.timeout` and an error that says what did not answer, as in `src/core/github.ts`. `src/runtime/` runs in the browser and fetches freely.
 
 Tests may use any of them.
+
+Two more have a guard that lint cannot hold anyone to, so keep to them by hand:
+
+- **Reading an attribute off `HTMLRewriter`**: `attributeOf` and `decodeAttribute`, which decode it as the browser would; split and trim it on ASCII whitespace only (`attributeTokens`, `trimAsciiWhitespace`), and write a value back from the value as written. A raw `getAttribute` reads `Q&amp;A.png` as a file that is not there, and lets `&#106;avascript:` past the link rule.
+- **Reading a project's file**: `readSourceIfExists` and `followInside` in `src/core/safe-fs.ts`, not a raw `readFileSync`, which would follow a committed `theme.css -> ../../.env` out of the project.
 
 Code outside a guard that needs one anyway says why on the line before, in a `// biome-ignore lint/style/noRestrictedImports: <why>` naming what the import brings in, as `src/core/mv.ts` does. `git grep -n 'biome-ignore lint/.*Restricted' src` lists every such exception with its reason; only the guards are overrides in `biome.json`. `tests/core/raw-apis.test.ts` checks that each rule fires outside its guard, that each override is needed, and that no such `biome-ignore` is left with nothing to suppress. The rules read the code as written, so some ways around them slip past: `Bun.file(path).write()`, `.writer()`, or `.delete()`; `import * as bun from "bun"`; `globalThis.Bun.spawn`; and a request through `node:http`, `node:https`, or `node:net`. `scripts/` is linted and formatted, but these rules do not reach it: they are overrides for `src/`.
 
@@ -115,9 +120,13 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
 
 While dek is 0.x, a breaking change bumps the minor version and anything else bumps the patch.
 
-## Decision records
+## Architecture decision records
 
-A design decision that bears on a release, such as a name, a command or its `--json`, a lint rule, a config key, or anything breaking, gets an Architecture Decision Record in [`adr/`](./adr) in the same pull request. `mise install` brings in [adrs](https://github.com/joshrotenberg/adrs); write one with `mise exec -- adrs new "Title"` and check them with `mise exec -- adrs doctor`. [ADR 1](./adr/0001-record-architecture-decisions.md) says what counts.
+Use [`adr/`](./adr/) when several designs meet the requirements and the code and tests cannot explain why one won. `mise exec -- adrs new "Title"` creates a **Proposed** record. In the standard Context, Decision and Consequences sections, explain the alternative you passed over and why. If the choice relies on an expectation, say what would make you reconsider it. Run `mise exec -- adrs doctor` to check the records.
+
+An agent proposes; a human maintainer accepts (for example, `mise exec -- adrs status 2 accepted`). If ADR 2 replaces ADR 1, leave ADR 1 unchanged until acceptance. At that point run `mise exec -- adrs link 2 Supersedes 1` to link both records, then `mise exec -- adrs status 1 superseded --by 2` to retire the old decision.
+
+The [118 records from before the reset](https://github.com/hajimism/dek/tree/34a9f363c95082bb26ed34624e886d0395608053/adr) are available in Git history. ADR numbers in older commits refer to that archive.
 
 ## Conduct
 
