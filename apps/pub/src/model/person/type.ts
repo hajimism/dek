@@ -56,7 +56,7 @@ function profileLogin(source: z.output<typeof SignUpSource>): string | null {
  * Who Better Auth is about to make an account for, read from what its `validateUserInfo` is
  * handed: the address, whether it is verified, and the login of a GitHub profile. An account to
  * be made with a login that is not its GitHub profile's, as a sign-up's body may name, is not
- * read (ADR 80).
+ * read.
  */
 export const Newcomer = z
   .object({
@@ -79,7 +79,7 @@ export const Newcomer = z
 export type Newcomer = z.output<typeof Newcomer>;
 
 /**
- * What lets an account be made (ADR 85): sign-up open to anyone, as only local runs have it; the
+ * What lets an account be made: sign-up open to anyone, as only local runs have it; the
  * operators' addresses, in lowercase; whether an entry no account has claimed names any of the
  * entries given; and whether a share waits for an address. The person model reads neither D1 nor
  * the deck model, so the sign-in feature hands it the lookups.

@@ -1,7 +1,7 @@
 // Who is calling: the account signed in through the browser's session, or the one an API key
 // belongs to. An account may read before its holder has chosen a handle, but nothing it does
-// as a Person, writing or making a key, gets past `currentPerson` until then (ADR 77). What only
-// the person themself should do, an API key cannot: `requireSessionPerson` (ADR 83).
+// as a Person, writing or making a key, gets past `currentPerson` until then. What only
+// the person themself should do, an API key cannot: `requireSessionPerson`.
 
 import type { Context } from "hono";
 import { API_KEY_HEADER, HANDLE_NEEDED, SESSION_NEEDED } from "../../../../../src/pub/protocol.ts";

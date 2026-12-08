@@ -7,7 +7,7 @@ export type Props = InferProps<typeof loader>;
 
 /**
  * Better Auth sends a sign-in that failed back here, by a link or by GitHub, with `error` set: to
- * a link that no longer works, or to an account dek.pub has not invited (ADR 79).
+ * a link that no longer works, or to an account dek.pub has not invited.
  */
 export const loader = defineHandler((c) => ({
   next: safeNext(c.req.query("next")),

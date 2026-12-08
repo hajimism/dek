@@ -4,11 +4,11 @@ description: 'A plugin is a dek-<name> executable that checks decks in dekc lint
 
 # Plugins
 
-A plugin adds checks that dek does not know, such as an event's slide rules or a study tool's stickers, to the `dekc check` and `dekc lint` an agent already runs. A plugin is one executable, `dek-<name>`, that the user installs. It runs in a process of its own and talks to dek in JSON and SARIF. The decision and its reasons are in [ADR 32](https://github.com/hajimism/dek/blob/main/adr/0032-let-a-plugin-the-user-installed-check-a-deck-and-pin-in-the-project-what-it-promised.md).
+A plugin adds checks that dek does not know, such as an event's slide rules or a study tool's stickers, to the `dekc check` and `dekc lint` an agent already runs. A plugin is one executable, `dek-<name>`, that the user installs. It runs in a process of its own and talks to dek in JSON and SARIF.
 
 ## Official plugins
 
-dek ships two plugins, dek-study and dek-words, in its own package. Using one takes no install: name it in `dek.toml`, and dek runs it from its own files, never a `dek-study` or `dek-words` on `PATH` ([ADR 34](https://github.com/hajimism/dek/blob/main/adr/0034-ship-dek-study-inside-dek-as-its-first-official-plugin.md)).
+dek ships two plugins, dek-study and dek-words, in its own package. Using one takes no install: name it in `dek.toml`, and dek runs it from its own files, never a `dek-study` or `dek-words` on `PATH`.
 
 ### dek-study
 
@@ -53,7 +53,7 @@ The sheet is never in the presenter view, a screenshot, a PDF, pptx, or video, n
 
 ### dek-words
 
-A list of words the project does not want in its talks, such as the ones an AI tends to write, checked in every deck. A word found is a warning, with what to write instead as its hint; the list is the project's, and dek ships none ([ADR 36](https://github.com/hajimism/dek/blob/main/adr/0036-ship-dek-words-a-check-for-a-project-s-word-list-as-the-second-official-plugin.md)).
+A list of words the project does not want in its talks, such as the ones an AI tends to write, checked in every deck. A word found is a warning, with what to write instead as its hint; the list is the project's, and dek ships none.
 
 ```toml
 [plugins.words]
@@ -189,12 +189,12 @@ Prints the manifest as JSON on stdout and exits 0:
 | `name` | The `<name>` of `dek-<name>` |
 | `version` | One token of letters, digits, `.`, `+`, and `-`, at most 64 characters |
 | `check` | Optional. Without it, dek runs no check |
-| `page` | Optional: `{ "api": 1, "keys": ["r"] }`, a page in the player and the build that calls page API 1, and the letters it binds, none of dek's own (`a f l m p s`). For now only official plugins shipped with dek may declare `page`; third-party plugins declaring it are reported as `unsupported` by `dekc sync` ([ADR 33](https://github.com/hajimism/dek/blob/main/adr/0033-show-a-plugin-s-page-in-the-player-and-builds-behind-page-api-1.md), [ADR 111](https://github.com/hajimism/dek/blob/main/adr/0111-refuse-page-declarations-on-third-party-plugins-until-a-page-protocol-exists.md)) |
+| `page` | Optional: `{ "api": 1, "keys": ["r"] }`, a page in the player and the build that calls page API 1, and the letters it binds, none of dek's own (`a f l m p s`). For now only official plugins shipped with dek may declare `page`, since dek cannot yet carry another plugin's page script into a build; third-party plugins declaring it are reported as `unsupported` by `dekc sync` |
 | `check.protocol` | The version of the exchange below: `1` |
 | `check.rules` | Every rule id the check can report. An id is the name in capitals, with `_` for `-`, then three digits: `glossary` → `GLOSSARY001`, `acme-talks` → `ACME_TALKS001` |
 | `…severity` | `error` or `warning`. dek uses this, not a result's SARIF `level`; only an error fails lint |
 | `…summary` | One line, at most 120 characters. dek shows it only in SARIF's rule list |
-| `data` | Optional. Files the plugin reads, which AGENTS.md names. `{ "path": "glossary.yaml" }` is in the deck, relative to its folder: not hidden, not outside the deck, and none of dek's own (`script.md`, `theme.css`, `slides/`, `assets/`, `voice/`, `dist/`). `{ "path": "terms.yaml", "in": "project" }` is in `plugins/<name>/` in the project, for data every deck shares: not hidden, not outside that folder, and not `plugin.json`. Only the deck's files reach a page ([ADR 35](https://github.com/hajimism/dek/blob/main/adr/0035-let-a-plugin-keep-data-for-the-whole-project-in-plugins-name.md)) |
+| `data` | Optional. Files the plugin reads, which AGENTS.md names. `{ "path": "glossary.yaml" }` is in the deck, relative to its folder: not hidden, not outside the deck, and none of dek's own (`script.md`, `theme.css`, `slides/`, `assets/`, `voice/`, `dist/`). `{ "path": "terms.yaml", "in": "project" }` is in `plugins/<name>/` in the project, for data every deck shares: not hidden, not outside that folder, and not `plugin.json`. Only the deck's files reach a page |
 
 dek ignores a field it does not know. The manifest has no field for guidance: what agents read about a plugin, dek writes from these facts. Print the same manifest every time; dek gives it 10 seconds.
 

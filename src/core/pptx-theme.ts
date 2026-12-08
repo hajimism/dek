@@ -23,7 +23,7 @@ export type PptxPageTheme = {
  * that sets a token of its own keeps it to itself. Fonts only when both font tokens are known.
  * A font token is a family, and a theme's font is what a run that follows it is drawn in: so
  * each is named by the face most of the characters set in its token were drawn in, Latin and
- * East Asian each by their own, as the runs of `slides` name them (ADR 100). Where both tokens
+ * East Asian each by their own, as the runs of `slides` name them. Where both tokens
  * are one family, the title's font is the face of the slides' titles and the body's that of
  * everything else, as a theme's two fonts are.
  */
@@ -195,7 +195,7 @@ export function slideBackground(
  * PowerPoint's, given the picture's bytes shot on the color and on nothing: not where that makes
  * it more than a tenth larger, past the 8 kB an alpha channel costs a picture with little in
  * it. A soft picture, a glow or a wash, packs up to several times worse on nothing than on its
- * color, and a larger file is not worth a color no one sees but through it (ADR 102).
+ * color, and a larger file is not worth a color no one sees but through it.
  */
 export function colorLeavesPicture(onColor: number, onNothing: number): boolean {
   return onNothing <= onColor * 1.1 + 8192;

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { MANIFEST } from "../../../src/plugins/study/manifest.ts";
 
-// A project accepts each change to what dek-study promises (ADR 34). When this fails, bump the
+// A project accepts each change to what dek-study promises. When this fails, bump the
 // version in manifest.ts with the change, so `dekc sync` shows it, then update the snapshot.
 test("what dek-study promises changes only with its version", () => {
   expect(MANIFEST).toEqual({

@@ -13,7 +13,7 @@ import { DEFAULT_SERVER } from "./client.ts";
  * that waits for its approval. The key goes to the OS keychain through Bun.secrets, under the
  * service "dek.pub" and the server's origin; where there is no keychain, to a file only its owner
  * may read. DEK_TOKEN, for CI, is a key no store holds. DEK_PUB_CREDENTIALS names the file to keep
- * the key in and leaves the keychain alone, as the tests do (ADR 48).
+ * the key in and leaves the keychain alone, as the tests do.
  */
 
 const SERVICE = "dek.pub";

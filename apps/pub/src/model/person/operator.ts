@@ -1,6 +1,6 @@
 // The people who run dek.pub, as `DEK_PUB_OPERATORS` names them by verified address. An operator
 // may delete anyone's talk, for a takedown, may make an account though nobody invited them, and
-// may invite others to sign up from /settings; nothing else is theirs to do (ADR 82, 85).
+// may invite others to sign up from /settings; nothing else is theirs to do.
 
 import { isAddressEntry, listSetting } from "../../common/list-setting.ts";
 import { hasHandle } from "./person.ts";

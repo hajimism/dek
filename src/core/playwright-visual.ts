@@ -467,7 +467,7 @@ async function typeAnswers(
       return found;
     };
     // Each text as it is set, and at the other weights on its side of bold; then, where its
-    // family drew several faces there, each name its own face may go by (ADR 100).
+    // family drew several faces there, each name its own face may go by.
     const drawn = await ask([...asked, ...pptxSideProbes(asked)]);
     const names = pptxNameProbes(asked, drawn);
     const named = names.length > 0 ? await ask(names) : new Map<string, PptxFace>();

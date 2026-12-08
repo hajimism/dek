@@ -56,7 +56,7 @@ export function scopeFor(asked: ThreadScope | undefined, side: GrantSide): Threa
 
 /**
  * The owner, and the thread's author while the deck is still shared with them: an author whose
- * grant is gone reads the threads no more (ADR 52), so they change none either.
+ * grant is gone reads the threads no more, so they change none either.
  */
 export function canResolve(
   deck: { ownerId: string },

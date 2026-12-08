@@ -11,7 +11,7 @@ const RULES = {
 
 export type RuleId = keyof typeof RULES;
 
-/** The project's list, in `plugins/words/` (ADR 35). */
+/** The project's list, in `plugins/words/`. */
 export const LIST_FILE = "words.yaml";
 
 /** The list as an agent finds it, from the project's root. */

@@ -32,7 +32,7 @@ let pluginPages: Promise<Record<string, string>> | undefined;
 
 /**
  * The page of each plugin dek ships, compiled for the browser, by name: what the player and the
- * build carry for a project that pinned the plugin (ADR 34).
+ * build carry for a project that pinned the plugin.
  */
 export function pluginPageScripts(): Promise<Record<string, string>> {
   pluginPages ??= Promise.all(

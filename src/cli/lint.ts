@@ -72,7 +72,7 @@ export async function lintCommand(
         continue;
       }
       const outcome = await checkDeck(plugin, project, deck);
-      // A finding on the project's data comes back from each deck; it is reported once (ADR 35).
+      // A finding on the project's data comes back from each deck; it is reported once.
       const fresh = outcome.diagnostics.filter((finding) => {
         if (!onProjectData(finding, project.root, plugin.name)) {
           return true;

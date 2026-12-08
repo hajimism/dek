@@ -1,6 +1,7 @@
 // The names each stage of dek.pub runs under, apart from the Alchemy program that declares them so
-// a test can hold them to the app's defaults and the serve Worker's route (ADR 70). Only `prod` is
-// named: staging's hostnames are decided with the staging configuration ADR 43 asks for.
+// a test can hold them to the app's defaults and the serve Worker's route. Only `prod` is
+// named: staging's hostnames are decided with the staging configuration that takes the place of
+// preview URLs, which the app's Worker cannot have once it holds Durable Objects.
 
 /** A zone Alchemy takes over once its domain is registered, and what it says about mail. */
 export type SiteZone = {
@@ -21,7 +22,7 @@ export type Site = {
   zones: SiteZone[];
 };
 
-// Mail comes only from mail.dek.pub, through Cloudflare Email Sending (ADR 53), whose records
+// Mail comes only from mail.dek.pub, through Cloudflare Email Sending, whose records
 // `void deploy` writes. The apex rejects whatever fails; a subdomain without its own policy, the
 // sending one included until its records are checked, is quarantined rather than lost.
 const NO_MAIL = {
@@ -45,7 +46,7 @@ export function siteFor(stage: string): Site {
   }
   throw new Error(
     stage === "staging"
-      ? "staging has no hostnames yet: they are decided with the staging configuration (ADR 43)"
+      ? "staging has no hostnames yet: they are decided with the staging configuration"
       : `the stage "${stage}" names no site; deploy with --stage prod`,
   );
 }

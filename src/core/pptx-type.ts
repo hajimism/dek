@@ -10,7 +10,7 @@ import type { PptxFaceProbe, PptxGlyphRequest, PptxPageTexts, PptxPlainLine } fr
 // spacing, the way a designer tightens a line in PowerPoint by hand. Kerning between Latin
 // letters is the renderer's, in neither the plain line the spacing is measured against nor the
 // spacing; kerning next to an East Asian character, which a renderer does not do, is in the
-// spacing (ADR 98).
+// spacing.
 
 /** How PowerPoint tells a character's script, which decides the face it draws it in. */
 type Script = "latin" | "eastAsian" | "other";
@@ -161,7 +161,7 @@ export type PptxFace = { family: string; postScript: string; custom: boolean };
 /**
  * The weights CSS has on each side of bold. A run says only which side it is on, with `b`, and
  * which face that is a renderer decides: of Hiragino Sans, PowerPoint for Mac draws W3 and W6
- * where Chromium drew W4 at 400 and W7 at 700, and Quick Look W4 and W7 (ADR 100).
+ * where Chromium drew W4 at 400 and W7 at 700, and Quick Look W4 and W7.
  */
 const REGULAR_SIDE = ["100", "200", "300", "400", "500"];
 const BOLD_SIDE = ["600", "700", "800", "900"];
@@ -246,7 +246,7 @@ export function pptxNameProbes(
 /**
  * What each probe's face is written as: its family, with `b` to say the side, where the family
  * has one face there; where it has several, the first name that found the face again; and the
- * family where none did, as before ADR 100.
+ * family where none did.
  */
 export function pptxFaceNames(
   probes: PptxFaceProbe[],

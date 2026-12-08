@@ -20,7 +20,7 @@ bunx dekc pub login --server http://localhost:5173
 bunx dekc pub publish why-dek --server http://localhost:5173
 ```
 
-構成と開発ルールは `AGENTS.md`、設計の背景はリポジトリルートの `adr/0042-*` と `adr/0043-*` を参照してください。未実装の項目は `TODO.md` にまとめてあります（とくにコメント周りは実装途上です）。
+構成と開発ルールは `AGENTS.md` を参照してください。サーバーは CLI と `src/pub/protocol.ts` を共有するためこのリポジトリに置き、ホストした複製も変更を公開するよう AGPL-3.0 としています。各デッキは、データベースを読まない Worker がデッキごとのオリジンから配信します。未実装の項目は `TODO.md` にまとめてあります（とくにコメント周りは実装途上です）。
 
 ## ライセンス
 

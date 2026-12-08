@@ -16,7 +16,7 @@ import {
 const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
 
 // A column's `enum` and `boolean` mode hold only in TypeScript; these put the same rule in the
-// table, so a row written by hand or by a query that skips the types cannot break it (ADR 94).
+// table, so a row written by hand or by a query that skips the types cannot break it.
 const VISIBILITIES = ["team", "private", "link", "public"] as const;
 const COMMENTS = ["off", "signed-in"] as const;
 const SCOPES = ["team", "shared"] as const;
@@ -167,8 +167,8 @@ export const grants = sqliteTable(
 );
 
 /**
- * An invitation a new grant mailed, by the person who made it: what the limit on invitations counts
- * (ADR 84). It names no deck and no address, so it outlasts the deck and the grant, and keeps
+ * An invitation a new grant mailed, by the person who made it: what the limit on invitations counts.
+ * It names no deck and no address, so it outlasts the deck and the grant, and keeps
  * nothing of the person mailed; rows older than the window are deleted as new ones come.
  */
 export const invitations = sqliteTable(
@@ -182,7 +182,7 @@ export const invitations = sqliteTable(
 
 /**
  * Who an operator has invited to sign up, from /settings: an email address, or `@` and a GitHub
- * login, in lowercase (ADR 85). An entry lets one account in: the first made for it claims it, and
+ * login, in lowercase. An entry lets one account in: the first made for it claims it, and
  * a claimed entry lets no one else in. It is no invitation a grant mails, which `invitations` counts.
  */
 export const signUpInvites = sqliteTable(
@@ -249,7 +249,7 @@ export const likes = sqliteTable(
 
 /**
  * The links a person's profile shows, `position` from 0 in the order they put them. Setting them
- * replaces them all; an account made with GitHub starts with its GitHub profile (ADR 78).
+ * replaces them all; an account made with GitHub starts with its GitHub profile.
  */
 export const profileLinks = sqliteTable(
   "profile_links",

@@ -1,7 +1,7 @@
 /**
  * The YAML words.yaml is written in: block mappings and sequences of plain words as keys, and
  * scalars that are plain, single-quoted, or double-quoted, `[]`, or `{}`. Anything else is refused
- * with its line. A copy of dek-study's reader, since an official plugin shares no code (ADR 34).
+ * with its line. A copy of dek-study's reader, since an official plugin shares no code.
  */
 
 /** YAML this reader does not read, and the line it starts on. */

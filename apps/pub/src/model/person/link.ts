@@ -1,4 +1,4 @@
-// The links a person's profile shows, in the order they put them (ADR 78): what a link may be,
+// The links a person's profile shows, in the order they put them: what a link may be,
 // and how the profile names it. Plain functions, so the settings page checks a link as it is
 // typed by the same rules the API saves it by.
 

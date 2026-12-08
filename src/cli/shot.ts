@@ -99,7 +99,7 @@ function refShotError(error: unknown, { deck, ref }: ReadableDeck): unknown {
 }
 
 async function shoot({ project, deck, ref }: ReadableDeck, mode: ShotMode): Promise<ShotCliResult> {
-  // A ref's slide scripts are someone else's: Chromium runs them only in its sandbox (ADR 29).
+  // A ref's slide scripts are someone else's: Chromium runs them only in its sandbox.
   const runner = ref ? { runner: refPlaywrightRunner } : {};
   switch (mode.kind) {
     case "sheet": {

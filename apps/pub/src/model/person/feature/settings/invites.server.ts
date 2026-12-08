@@ -1,4 +1,4 @@
-// Who may sign up, as an operator invites them from the settings page (ADR 85): the entries, each
+// Who may sign up, as an operator invites them from the settings page: the entries, each
 // an address or `@<GitHub login>`, listed, added and removed. Adding an address mails it an
 // invitation with a link to sign in; a login has no address to mail. Only an operator signed in
 // through the browser may, and everyone else, an API key or anyone signed out included, gets the

@@ -18,7 +18,7 @@ declare global {
     dekGo?: (next: Position | null | undefined) => Promise<void>;
     dekMotion?: DekMotionHandle;
     dekLive?: (raw: unknown) => Promise<void>;
-    /** Page API 1, for plugins' pages (ADR 33). */
+    /** Page API 1, for plugins' pages. */
     dek?: DekPage;
     /** The go the video recorder started and has not awaited yet. */
     __dekPendingGo?: Promise<void>;

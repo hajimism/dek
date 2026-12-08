@@ -1,11 +1,12 @@
 name: Infra
 
 # dek.pub's zones, zone settings and DNS records, declared in apps/pub/infra/alchemy.run.ts and
-# applied with Alchemy (ADR 70). The Workers are deployed apart, by `void deploy` and `wrangler
+# applied with Alchemy. The Workers are deployed apart, by `void deploy` and `wrangler
 # deploy`. Every job waits until the repository variable CLOUDFLARE_ACCOUNT_ID is set, so nothing
 # runs against Cloudflare before the account exists.
 #
-# - plan: on a pull request from this repository that touches the program, with a read-only token.
+# - plan: on a pull request from this repository that touches the program, with a token that
+#   cannot edit the zones' settings or DNS.
 # - deploy: by hand from main, in the `cloudflare-prod` environment, which asks for an approval.
 # - drift: once a week; exit 2 means something was changed outside the program.
 

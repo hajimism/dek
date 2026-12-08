@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * dek-words, the second plugin dek ships (ADR 36). dek runs it as any plugin (ADR 32), in a bun of its
+ * dek-words, the second plugin dek ships. dek runs it as any plugin, in a bun of its
  * own: `manifest` to pin what it promises, and `check --protocol 1` in a deck's folder, with the
  * deck on stdin, for SARIF. It shares only the types in plugin-api.ts with dek, never its code.
  */

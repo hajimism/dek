@@ -26,7 +26,7 @@ import { OverrunError, runPiped, workerCommand } from "./spawn.ts";
 /**
  * Running the plugins a project names: finding each `dek-<name>`, asking it for its manifest,
  * pinning what it said, and having it check a deck. A plugin runs in a process of its own with the
- * user's privileges; that keeps a crash out of dek, not what the plugin may do. See ADR 32.
+ * user's privileges; that keeps a crash out of dek, not what the plugin may do.
  */
 
 /** A manifest is a constant to print; a run this long is one that hangs. */
@@ -50,7 +50,7 @@ function binName(name: string): string {
 }
 
 /**
- * The plugins dek ships, by name (ADR 34). Each runs from dek's own files, in a bun of its own as
+ * The plugins dek ships, by name. Each runs from dek's own files, in a bun of its own as
  * any plugin does, and never from PATH: its code is the dek the project installed, which the
  * project's lockfile pins.
  */
@@ -71,7 +71,7 @@ function bundled(
   };
 }
 
-/** The page of each plugin dek ships with one, as a file to compile for the browser (ADR 34). */
+/** The page of each plugin dek ships with one, as a file to compile for the browser. */
 export function bundledPageEntries(): Record<string, string> {
   return Object.fromEntries(
     Object.entries(BUNDLED).flatMap(([name, { page }]) => (page ? [[name, page]] : [])),
@@ -220,7 +220,7 @@ function stderrLine(stderr: string): string {
   return line === undefined ? "" : `: ${foreignLine(line, PLUGIN_TEXT_MAX)}`;
 }
 
-/** The data files a manifest declares in the deck, leaving out the project's (ADR 35). */
+/** The data files a manifest declares in the deck, leaving out the project's. */
 export function deckData(manifest: PluginManifest): Array<{ path: string }> {
   return (manifest.data ?? []).filter((entry) => entry.in === undefined);
 }
@@ -232,7 +232,7 @@ function pluginDir(root: string, name: string): string {
 
 /**
  * Whether a finding is on a file in the plugin's own `plugins/<name>/`, which every deck's check
- * reads alike, so lint reports it once (ADR 35). A finding on a deck, or on none, is each deck's.
+ * reads alike, so lint reports it once. A finding on a deck, or on none, is each deck's.
  */
 export function onProjectData(finding: Diagnostic, root: string, name: string): boolean {
   return finding.path !== undefined && inside(pluginDir(root, name), finding.path) !== undefined;
@@ -263,7 +263,7 @@ function checkInput(deck: ProjectDeck, dir: string): string {
         ts: relativeIfThere(join(deck.dir, "slides", `${section.slug}.ts`)),
       })),
     },
-    // Absolute: a deck reached through a link would lead a relative path elsewhere (ADR 35).
+    // Absolute: a deck reached through a link would lead a relative path elsewhere.
     pluginDir: dir,
   };
   return JSON.stringify(input);
@@ -410,7 +410,7 @@ function readSarif(
 
 /**
  * Where a finding is, from its first location: a path relative to the deck, or a file URL, inside
- * the deck or the plugin's own `plugins/<name>/` (ADR 35). A location anywhere else is dropped,
+ * the deck or the plugin's own `plugins/<name>/`. A location anywhere else is dropped,
  * never shown as a file to change. A finding in a slide's files, or in its section of script.md,
  * is on that slide, as dek's own are.
  */
@@ -685,8 +685,8 @@ export function pinnedPlugins(root: string): PinnedPlugin[] {
 /**
  * The page of each plugin the project pinned with one, for the player and the build: its compiled
  * `script`, the keys its lock declares, and each declared data file the deck has. Only a plugin
- * `scripts` has a page for gets one, so a page dek was not given never reaches a deck (ADR 33). The
- * scripts are those of the plugins dek ships (ADR 34).
+ * `scripts` has a page for gets one, so a page dek was not given never reaches a deck. The
+ * scripts are those of the plugins dek ships.
  */
 export function pluginPages(
   root: string,
@@ -699,7 +699,7 @@ export function pluginPages(
       return [];
     }
     const data: PluginPage["data"] = {};
-    // A page gets the deck's data alone; the project's is the check's (ADR 35).
+    // A page gets the deck's data alone; the project's is the check's.
     for (const { path } of deckData(manifest)) {
       let text: string | undefined;
       try {

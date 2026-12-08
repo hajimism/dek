@@ -1,5 +1,5 @@
 // Whether a handle may be chosen, and choosing it: once, by an account that has none, through
-// this alone, since no API of Better Auth's may write the handle (ADR 77).
+// this alone, since no API of Better Auth's may write the handle.
 
 import type { Context } from "hono";
 import type { HandleStatus, Me } from "../../../../../../../src/pub/protocol.ts";

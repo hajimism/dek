@@ -85,7 +85,7 @@ jobs:
           rm rumdl.tar.gz
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/rumdl" --version
-      # Lets Chromium's sandbox start on Ubuntu 24.04, whose AppArmor blocks user namespaces (ADR 29).
+      # Lets Chromium's sandbox start on Ubuntu 24.04, whose AppArmor blocks user namespaces.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Choose the seed
         id: seed
@@ -232,7 +232,7 @@ jobs:
           rm rumdl.tar.gz
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/rumdl" --version
-      # Lets Chromium's sandbox start on Ubuntu 24.04, whose AppArmor blocks user namespaces (ADR 29),
+      # Lets Chromium's sandbox start on Ubuntu 24.04, whose AppArmor blocks user namespaces,
       # so the times are those of the drawing users get.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: bun scripts/bench.ts > bench.json

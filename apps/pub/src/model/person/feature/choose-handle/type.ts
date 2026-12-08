@@ -1,4 +1,4 @@
-// Choosing a handle, once, after the first sign-in (ADR 77): the page offers one, says as the
+// Choosing a handle, once, after the first sign-in: the page offers one, says as the
 // person types whether each may be chosen, and saves the one they choose.
 
 import type { CallFailure } from "../../../../common/ui/call.ts";

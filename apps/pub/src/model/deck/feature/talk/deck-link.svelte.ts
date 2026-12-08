@@ -11,7 +11,7 @@ export type DeckEvents = {
   onpicked?: (picked: { slug: string; step: string; target: PickedElement }) => void;
   onpickcancel?: () => void;
   onmark?: (id: string) => void;
-  /** A key the deck passed on, pressed while it had the focus (ADR 57). */
+  /** A key the deck passed on, pressed while it had the focus. */
   onkey?: (key: "c") => void;
 };
 

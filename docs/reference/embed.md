@@ -4,7 +4,7 @@ description: 'The embed API: how a page that frames a built deck moves it, hears
 
 # Embed API
 
-A file `dekc build` writes can be shown inside another page, in an `<iframe>`, and driven from that page: moved to a slide, asked where it stands, asked to let the reader pick an element, and asked to draw numbered pins on its slides. This is how dek.pub shows a deck beside its script and its review comments, and any page can do the same. The decision and its reasons are in [ADR 45](https://github.com/hajimism/dek/blob/main/adr/0045-let-a-page-that-frames-a-built-deck-drive-it-through-postmessage.md).
+A file `dekc build` writes can be shown inside another page, in an `<iframe>`, and driven from that page: moved to a slide, asked where it stands, asked to let the reader pick an element, and asked to draw numbered pins on its slides. This is how dek.pub shows a deck beside its script and its review comments, and any page can do the same.
 
 The API runs only in a deck that is framed (`window.parent !== window`); a deck opened on its own has none of it. It talks through `window.postMessage`, and every message is a plain object whose `type` starts with `dek:`.
 

@@ -3,7 +3,7 @@ export type LineColumn = { line: number; column: number };
 
 /**
  * Turns offsets into `source` into lines and columns, from one pass over its newlines: the place
- * dek reads a finding at. A copy of dek's own, since an official plugin shares no code (ADR 34).
+ * dek reads a finding at. A copy of dek's own, since an official plugin shares no code.
  */
 export function lineLocator(source: string): (offset: number) => LineColumn {
   const starts = [0];

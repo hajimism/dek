@@ -20,8 +20,8 @@ import type { Box } from "./slide-measure.ts";
 // What a PPTX lays over a slide's picture, decided from what the page measured: which boxes and
 // pictures become PowerPoint's own, what they are grouped with, which text becomes a shape's
 // paragraphs, which a text box of its own, and which stays line by line, and whether the slide's
-// background is PowerPoint's. Nothing here touches a page, so every rule ADRs 22, 23, and 99
-// write down is checked without a browser.
+// background is PowerPoint's. Nothing here touches a page, so every rule it holds
+// is checked without a browser.
 
 /**
  * A place in the order the browser paints: a `[layer, index]` pair for each element from the
@@ -219,7 +219,7 @@ export function pptxPageFacts(
       ? slideBackground(slide, { width: slide.width, height: slide.height })
       : undefined;
   // Under pictures PowerPoint's background would not draw as the browser did, the color is
-  // PowerPoint's all the same, and the pictures stay in the slide's, over nothing (ADR 102).
+  // PowerPoint's all the same, and the pictures stay in the slide's, over nothing.
   const under =
     whole === undefined &&
     slide?.flat === true &&
@@ -647,8 +647,8 @@ type Line = { top: number; bottom: number; boxes: PptxMeasuredBox[] };
  * A heading whose lines all start at one place past its content box's edge, with that place as
  * its edge: what a pseudo-element sets before its words, a number or a mark, the two side by
  * side, starts every line of the words that far in. The words are then lines at one margin, a
- * text box of their own, which the slide's title has to be (ADR 101). Only a heading: lines
- * that anything else starts off their edge stay where they stand, as ADR 99 has them.
+ * text box of their own, which the slide's title has to be. Only a heading: lines
+ * that anything else starts off their edge stay where they stand.
  */
 function headingFromItsLines(block: PptxBlockText, lines: Line[]): PptxBlockText {
   if (block.heading === undefined) {

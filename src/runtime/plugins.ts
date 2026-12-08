@@ -6,7 +6,7 @@ import type { DekPage, PageApi, PageMount, PagePosition } from "../plugin-api.ts
 import { isLetterKey, isTextEntry } from "./step.ts";
 
 /**
- * Page API 1 (ADR 33): `window.dek.plugin`, which a plugin's page calls once it runs, after the
+ * Page API 1: `window.dek.plugin`, which a plugin's page calls once it runs, after the
  * player. Each plugin gets a layer over every slide, in the slide's own pixels, kept in `#deck`
  * beside the slides so that it scales and moves with them, and is captured with them in a view
  * transition, while a slide's own markup, which lint checked, is never touched.

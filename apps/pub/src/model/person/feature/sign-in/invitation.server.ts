@@ -1,5 +1,5 @@
-// Holding sign-up to the people an operator has invited from /settings (ADR 85), to those a deck is
-// shared with by address (ADR 79), and to the operators (ADR 82); anyone, only where sign-up is open.
+// Holding sign-up to the people an operator has invited from /settings, to those a deck is
+// shared with by address, and to the operators; anyone, only where sign-up is open.
 
 import { env } from "void/env";
 import { hasWaitingGrant } from "../../../deck/grant/store.server.ts";

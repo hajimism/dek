@@ -1,7 +1,7 @@
 // What every page knows before its own loader runs: who is signed in, the language and theme, and
 // the switches the server runs with. The language and theme also go on <html>, which only the
 // first render sets, so changing either reloads the document. An account with no handle yet is
-// sent to choose one before any page but that (ADR 77).
+// sent to choose one before any page but that.
 
 import { defineMiddleware } from "void";
 import type { Href } from "void/routes";

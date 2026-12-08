@@ -1,7 +1,7 @@
 // What `/robots.txt` says. dek.pub itself is open to crawlers but for its JSON API; any other
 // origin the app runs on, staging or a machine's, is closed to all of them, so nothing but the
 // real site is ever indexed. Pages that should not be found (sign-in, a private talk) also say
-// `noindex` themselves. Only dek.pub names its sitemap (ADR 72).
+// `noindex` themselves. Only dek.pub names its sitemap.
 
 /** The one origin crawlers may read. */
 const SITE = "https://dek.pub";

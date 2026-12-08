@@ -1,5 +1,5 @@
 // What deleting a deck takes away in D1, every row of it, and the order the steps go in. Its files
-// in R2 are everything under `deckPrefix`, the access file among them, which goes first (ADR 82).
+// in R2 are everything under `deckPrefix`, the access file among them, which goes first.
 
 import { log } from "../../common/log.ts";
 

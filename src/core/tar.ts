@@ -1,5 +1,5 @@
 /**
- * dek's reader for a tar from someone else, a pack or GitHub's tarball of a repository (ADR 27).
+ * dek's reader for a tar from someone else, a pack or GitHub's tarball of a repository.
  * It reads the tar where it lies in memory, and each file is a copy of the bytes the tar stores
  * for it, so nothing comes out larger than the tar that was counted on the way in. It reads what
  * git, GNU tar, bsdtar, and Bun write: ustar headers, POSIX or GNU, with pax `x` and `g` headers

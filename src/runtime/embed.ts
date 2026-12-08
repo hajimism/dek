@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-// The embed API (ADR 45): what a page that frames the deck can ask of it through `postMessage`,
+// The embed API: what a page that frames the deck can ask of it through `postMessage`,
 // and what the deck tells that page. It runs only in a deck that is framed, and only listens to
 // the page that frames it. Nothing it sends holds the script, the notes, or speaker data.
 

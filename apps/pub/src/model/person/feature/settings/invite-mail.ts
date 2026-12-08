@@ -1,4 +1,4 @@
-// The mail an address is sent when an operator invites it to sign up (ADR 85). It says the same
+// The mail an address is sent when an operator invites it to sign up. It says the same
 // whoever sent it: the fixed text, the address it went to, and the sign-in page, and nothing an
 // operator could write. Whoever gets it has no account, so no language of their own on dek.pub
 // either; it is written in English, then in Japanese.

@@ -5,7 +5,8 @@ import { runJsonWorker } from "./spawn.ts";
 /**
  * Set to 1, the user accepts that Chromium draws without its sandbox where the sandbox cannot
  * start, as in a container running as root: a ref's slides too, which are refused otherwise, and
- * the project's own with no warning. Read only from the environment dek starts in (ADR 12).
+ * the project's own with no warning. Read only from the environment dek starts in, so a project's
+ * `.env` cannot set it.
  */
 const ALLOW_UNSANDBOXED = "DEK_ALLOW_UNSANDBOXED";
 
@@ -24,7 +25,7 @@ function accepted(): boolean {
 
 /**
  * How a worker may draw: a ref's slide scripts are someone else's, so only in the sandbox unless
- * the user accepted otherwise; the project's own wherever Chromium starts (ADR 29).
+ * the user accepted otherwise; the project's own wherever Chromium starts.
  */
 export function sandboxMode(ref: boolean): SandboxMode {
   return ref && !accepted() ? "required" : "preferred";

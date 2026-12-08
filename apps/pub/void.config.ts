@@ -4,7 +4,7 @@ export default defineConfig({
   cloudflare: {
     name: "dek-pub",
     // The app answers on dek.pub alone, a Workers Custom Domain whose record and certificate
-    // Cloudflare keeps (ADR 92). No workers.dev or preview URL serves it under another origin.
+    // Cloudflare keeps. No workers.dev or preview URL serves it under another origin.
     routes: [{ pattern: "dek.pub", custom_domain: true }],
     workers_dev: false,
     preview_urls: false,

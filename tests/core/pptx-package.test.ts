@@ -378,7 +378,7 @@ describe("pptxPackage", () => {
     expect(second?.getElementsByTagName("a:latin")).toHaveLength(0);
   });
 
-  test("leaves the text alone as ADR 8 has it when the slide has nothing else laid over it", () => {
+  test("leaves the text alone when the slide has nothing else laid over it", () => {
     const { decode } = open([slide()]);
     const xml = decode("ppt/slides/slide1.xml");
     expect(xml).not.toContain("<p:grpSp>");
@@ -894,7 +894,7 @@ describe("pptxPackage", () => {
         ["+mn-lt", "+mn-ea", "+mn-cs"],
         ["Hiragino Mincho ProN", "Hiragino Mincho ProN", "Hiragino Mincho ProN"],
       ]);
-      // Without a theme, each run names the font it was drawn with, as ADR 8 has it.
+      // Without a theme, each run names the font it was drawn with.
       expect(faces({})[0]).toEqual(["Futura", "Hiragino Sans", "Futura"]);
     });
 

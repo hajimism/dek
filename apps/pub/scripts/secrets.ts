@@ -1,6 +1,6 @@
 // Puts dek.pub's production secrets, kept encrypted in fnox.toml, on its two Workers: every one on
 // the app's Worker with `void secret put`, and those that name the serve Worker as a push target
-// with `fnox push` (ADR 86). Run from apps/pub with fnox's age key on hand: `bun run secrets`.
+// with `fnox push`. Run from apps/pub with fnox's age key on hand: `bun run secrets`.
 
 import { join } from "node:path";
 import { appSecrets } from "./app-secrets.ts";
