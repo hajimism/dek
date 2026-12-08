@@ -1,6 +1,6 @@
 // What a person changes of themself on the settings page: the links their profile shows, all of
 // them at once, and their name. Each is read by the rules the page checks it by, and refused with
-// a code of its own. Only the person signed in may, not an API key (ADR 83).
+// a code of its own. Only the person signed in may, not an API key.
 
 import type { Context } from "hono";
 import type { Me, ProfileLinks } from "../../../../../../../src/pub/protocol.ts";

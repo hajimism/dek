@@ -45,7 +45,7 @@ export function widestSide(sides: readonly GrantSide[]): GrantSide | null {
 
 /**
  * The most invitations the grants of one owner mail in any INVITATION_WINDOW_MS: every new grant
- * mails one, by handle or by address, and so takes one; a change to a grant mails none (ADR 84).
+ * mails one, by handle or by address, and so takes one; a change to a grant mails none.
  */
 export const INVITATIONS_PER_WINDOW = 20;
 

@@ -4,7 +4,7 @@ description: '埋め込み API。ビルド済みデッキを iframe に埋め込
 
 # 埋め込み API
 
-`dekc build` で生成した HTML ファイルは、外部ページの `<iframe>` 内に埋め込んで親ページから操作できます。できることは「任意のスライドへ移動させる」「現在位置を取得する」「閲覧者にスライド上の要素を選ばせる」「スライド上に番号付きピンを描画する」の 4 つです。dek.pub もこの API を使ってスライドと台本・レビューコメントを並べて表示しており、任意の Web ページから同じ連携ができます。設計の経緯は [ADR 45](https://github.com/hajimism/dek/blob/main/adr/0045-let-a-page-that-frames-a-built-deck-drive-it-through-postmessage.md) を参照してください。
+`dekc build` で生成した HTML ファイルは、外部ページの `<iframe>` 内に埋め込んで親ページから操作できます。できることは「任意のスライドへ移動させる」「現在位置を取得する」「閲覧者にスライド上の要素を選ばせる」「スライド上に番号付きピンを描画する」の 4 つです。dek.pub もこの API を使ってスライドと台本・レビューコメントを並べて表示しており、任意の Web ページから同じ連携ができます。
 
 この API が有効になるのは `<iframe>` 内に埋め込まれたデッキ（`window.parent !== window`）だけで、単独で開いた場合は無効です。通信には `window.postMessage` を使い、メッセージはすべて `type` が `dek:` で始まるプレーンオブジェクトです。
 

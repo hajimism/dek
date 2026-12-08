@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pptxCommand } from "../../src/cli/pptx.ts";
 import { resolveDecks } from "../../src/cli/scope.ts";
@@ -119,10 +119,15 @@ describe("pptxFromFile", () => {
       const stale = await pptxFromFile(deck, file);
       expect(stale.diagnostics).toEqual([]);
       expect(stale.skipped?.[0]?.reason).toContain("older than the deck");
+      await unlink(stale.outPath);
       await writeSpec(deck, deckSourceHash(deck));
       const current = await pptxFromFile(deck, file);
       expect(current.skipped).toBeUndefined();
       expect(current.diagnostics.map((each) => each.id)).toEqual(["pptx-title", "pptx-text"]);
+      // The file is written even with errors: the agent reads what they say about it, and
+      // starts its next run from the file it just wrote.
+      const files = readZip(new Uint8Array(await readFile(current.outPath)));
+      expect(new TextDecoder().decode(files.get("ppt/slides/slide1.xml"))).toContain("</p:sld>");
     });
   });
 

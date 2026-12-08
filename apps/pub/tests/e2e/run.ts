@@ -33,7 +33,7 @@ type Json = Record<string, unknown> & { ok: boolean };
 
 /**
  * Copies the sample project into `to`, less what a build leaves, and takes the `pub:` line out of
- * each deck's script: the sample's decks are published on dek.pub as @dek (ADR 46), and those IDs
+ * each deck's script: the sample's decks are published on dek.pub as @dek, and those IDs
  * name no deck on the empty database this run starts from.
  */
 function copySample(to: string): void {

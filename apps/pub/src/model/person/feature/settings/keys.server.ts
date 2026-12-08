@@ -1,6 +1,6 @@
 // A person's CLI keys, as the settings page lists and revokes them. Listing them, or revoking one,
 // takes the browser's session; revoking them all, a key may do too, as `dekc pub logout --all`
-// does from any machine still signed in when a key has leaked (ADR 83).
+// does from any machine still signed in when a key has leaked.
 
 import type { Context } from "hono";
 import type { CliKeys, KeysRevoked } from "../../../../../../../src/pub/protocol.ts";

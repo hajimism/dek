@@ -1,4 +1,4 @@
-// Who an operator invites to sign up, from /settings (ADR 85). An entry is an email address, or `@`
+// Who an operator invites to sign up, from /settings. An entry is an email address, or `@`
 // and a GitHub login for a GitHub account whatever its address, kept trimmed and in lowercase. An
 // entry lets in the first account made for it, which claims it. The page checks what is typed by
 // these rules before it sends anything, and the server checks again.

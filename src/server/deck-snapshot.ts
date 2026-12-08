@@ -23,7 +23,7 @@ export type DeckSnapshot = {
   voice: Mtimes;
   /**
    * Each pinned plugin's lock, and each data file it declares in this deck, keyed by the path
-   * from the project's root: what the page's plugin layer is made from (ADR 33).
+   * from the project's root: what the page's plugin layer is made from.
    */
   plugins: Mtimes;
 };

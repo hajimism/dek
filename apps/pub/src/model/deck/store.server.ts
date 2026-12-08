@@ -150,7 +150,7 @@ export async function createDeck(owner: Person, slug: string, title: string): Pr
  * Change the deck's row, and then its access file: what the patch closes is closed in the file
  * first, and what it opens is opened only after the row says so, so a failure in between serves
  * no more than the row. The file is written after every change, whatever it touches, so one left
- * narrower than the row by an earlier failure is put right by the next (ADR 87).
+ * narrower than the row by an earlier failure is put right by the next.
  */
 export async function updateDeck(deck: Deck, patch: DeckPatch): Promise<Deck> {
   const { firstLinkKey, ...columns } = patch;

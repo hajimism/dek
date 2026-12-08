@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 
 /**
- * The types a dek plugin is written against, published as `@hajimism/dek/plugin` (ADR 32). They
+ * The types a dek plugin is written against, published as `@hajimism/dek/plugin`. They
  * are types only: a plugin runs in a process of its own and shares no code with dek, only these
  * shapes, which travel as JSON. Each grows only by adding; a change to one is a new `schema` or
  * `protocol`.
@@ -67,7 +67,7 @@ export type CheckInput = {
   deck: { name: string; lang: string; slides: CheckSlide[] };
   /**
    * The absolute path of `plugins/<name>/` in the project, where the project's data files are,
-   * whether or not the folder exists (ADR 35). An older dek does not send it: read that as no
+   * whether or not the folder exists. An older dek does not send it: read that as no
    * project data.
    */
   pluginDir?: string;

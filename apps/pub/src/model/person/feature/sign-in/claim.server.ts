@@ -1,6 +1,6 @@
 // What signing in and up do beyond Better Auth's own. On sign-in, the grants waiting on the address
-// the account has verified become the account's, so the owner sees them by handle (ADR 73). On
-// sign-up, the entries the account was let in by are claimed, so they let no one else in (ADR 85).
+// the account has verified become the account's, so the owner sees them by handle. On
+// sign-up, the entries the account was let in by are claimed, so they let no one else in.
 
 import { claimGrants } from "../../../deck/grant/store.server.ts";
 import { readAccount } from "../../person.ts";

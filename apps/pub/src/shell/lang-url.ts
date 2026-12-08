@@ -1,6 +1,6 @@
 // Where a page written in every language lives in each: the default language at the bare URL, the
 // others behind `?lang=`. Search engines are told which URL is the page as it was rendered, and
-// where the others are (ADR 72).
+// where the others are.
 
 import { DEFAULT_LANG, LANGS, type Lang } from "../common/i18n.ts";
 

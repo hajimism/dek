@@ -1,5 +1,5 @@
 // What dek.pub needs from Cloudflare beyond its Workers: the two zones, their settings, and the DNS
-// records no deploy command writes (ADR 70). `void deploy` keeps the app's Worker, D1, R2 and the
+// records no deploy command writes. `void deploy` keeps the app's Worker, D1, R2 and the
 // mail domain's records; `wrangler deploy` keeps the serve Worker and its route. Nothing here
 // declares what either of them writes, so no two tools rewrite the same record.
 //

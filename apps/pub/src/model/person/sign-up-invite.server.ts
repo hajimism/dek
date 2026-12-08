@@ -1,4 +1,4 @@
-// The entries an operator invites people to sign up by, in D1's `sign_up_invites` (ADR 85). An
+// The entries an operator invites people to sign up by, in D1's `sign_up_invites`. An
 // entry no account has claimed lets in the account it names; the first made for it claims it, and
 // from then on it lets no one else in and stays, as a record of who came in by it.
 

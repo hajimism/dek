@@ -555,7 +555,7 @@ describe("who may do what with a deck, every visibility by every caller", () => 
     guestView: { person: { id: "gv" }, grants: [{ role: "view", side: "guest" }], key: null },
     guestComment: { person: { id: "gc" }, grants: [{ role: "comment", side: "guest" }], key: null },
     // One grant by account and one by address: the role and the side that allow more each count
-    // on their own (ADR 51), so this caller comments on the team's side.
+    // on their own, so this caller comments on the team's side.
     mixed: {
       person: { id: "mx" },
       grants: [

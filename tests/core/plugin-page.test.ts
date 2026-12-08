@@ -94,7 +94,7 @@ describe("pluginPages", () => {
         ]);
 
         writeFileSync(join(deckDir, "study.yaml"), "version: 1\n");
-        // The project's data is the check's alone (ADR 35), and never read from the deck.
+        // The project's data is the check's alone, and never read from the deck.
         writeFileSync(join(root, "plugins", "study", "shared.yaml"), "project\n");
         writeFileSync(join(deckDir, "shared.yaml"), "deck\n");
         const [withData] = pluginPages(root, deckDir, scripts);

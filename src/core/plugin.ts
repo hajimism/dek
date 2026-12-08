@@ -5,13 +5,13 @@ import { formatZodIssues } from "./zod.ts";
  * A plugin is an executable `dek-<name>` the user installed. It prints a manifest of what it promises,
  * which dek checks and the project pins in `plugins/<name>/plugin.json`, and it checks a deck in a
  * process of its own, answering in SARIF. This file is the part with no I/O: what a manifest may
- * say, the lock it is pinned in, and the words dek writes about it. See ADR 32.
+ * say, the lock it is pinned in, and the words dek writes about it.
  */
 
 /** The manifest schema and check protocol this dek reads; a plugin that needs a newer one is skipped. */
 const MANIFEST_SCHEMA = 1;
 export const CHECK_PROTOCOL = 1;
-/** The page API this dek gives a plugin's page (ADR 33). */
+/** The page API this dek gives a plugin's page. */
 const PAGE_API = 1;
 
 /** The letters the player binds, which no plugin's page may take; a test reads them from the runtime. */
@@ -64,7 +64,7 @@ const Check = z.object({
 
 /**
  * A data file: a path in the deck, or, with `in: "project"`, in the plugin's own `plugins/<name>/`
- * in the project (ADR 35).
+ * in the project.
  */
 const Data = z.object({ path: z.string(), in: z.literal("project").optional() });
 

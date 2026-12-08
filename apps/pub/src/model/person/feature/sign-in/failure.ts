@@ -1,7 +1,7 @@
 // What the sign-in page says when Better Auth sends someone back to it with `?error=`: from a
 // sign-in link, or from GitHub. The code itself is never shown, since anyone can write a URL.
 
-/** The code Better Auth answers with when dek.pub will not make the account asked for (ADR 79). */
+/** The code Better Auth answers with when dek.pub will not make the account asked for. */
 export const NOT_INVITED = "not_invited";
 
 /**

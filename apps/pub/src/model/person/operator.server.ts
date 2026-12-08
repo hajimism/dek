@@ -1,4 +1,4 @@
-// Whether the person calling runs dek.pub, as `DEK_PUB_OPERATORS` says (ADR 82).
+// Whether the person calling runs dek.pub, as `DEK_PUB_OPERATORS` says.
 
 import { env } from "void/env";
 import { namesOperator, readOperators } from "./operator.ts";

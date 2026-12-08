@@ -4,11 +4,11 @@ description: 'プラグインは dekc lint と dekc check でデッキを検査�
 
 # プラグイン
 
-プラグインは、dek 本体が知らないプロジェクト固有のチェックを、普段どおり実行する `dekc check` と `dekc lint` に追加する仕組みです。イベントごとのスライド規約や、学習用デッキの伏せ字シールの検証などが代表例です。プラグインの実体はユーザーがインストールする実行ファイル `dek-<name>` で、別プロセスとして動作し、dek とは JSON と SARIF でやりとりします。設計の背景は [ADR 32](https://github.com/hajimism/dek/blob/main/adr/0032-let-a-plugin-the-user-installed-check-a-deck-and-pin-in-the-project-what-it-promised.md) を参照してください。
+プラグインは、dek 本体が知らないプロジェクト固有のチェックを、普段どおり実行する `dekc check` と `dekc lint` に追加する仕組みです。イベントごとのスライド規約や、学習用デッキの伏せ字シールの検証などが代表例です。プラグインの実体はユーザーがインストールする実行ファイル `dek-<name>` で、別プロセスとして動作し、dek とは JSON と SARIF でやりとりします。
 
 ## 公式プラグイン
 
-dek には公式プラグイン `dek-study` と `dek-words` が同梱されています。別途インストールする必要はなく、`dek.toml` で名前を有効にするだけでパッケージ内蔵のプラグインが実行されます（`PATH` 上にある同名の `dek-study` や `dek-words` は使いません。[ADR 34](https://github.com/hajimism/dek/blob/main/adr/0034-ship-dek-study-inside-dek-as-its-first-official-plugin.md)）。
+dek には公式プラグイン `dek-study` と `dek-words` が同梱されています。別途インストールする必要はなく、`dek.toml` で名前を有効にするだけでパッケージ内蔵のプラグインが実行されます（`PATH` 上にある同名の `dek-study` や `dek-words` は使いません）。
 
 ### dek-study
 
@@ -53,7 +53,7 @@ stickers:
 
 ### dek-words
 
-AI が書きがちな表現など、プロジェクトとして発表に使いたくない語句リストで全デッキを検査するプラグインです。該当箇所は警告になり、言い換え案が hint として表示されます。語句リストはプロジェクトごとに用意する仕組みで、dek 側には同梱しません（[ADR 36](https://github.com/hajimism/dek/blob/main/adr/0036-ship-dek-words-a-check-for-a-project-s-word-list-as-the-second-official-plugin.md)）。
+AI が書きがちな表現など、プロジェクトとして発表に使いたくない語句リストで全デッキを検査するプラグインです。該当箇所は警告になり、言い換え案が hint として表示されます。語句リストはプロジェクトごとに用意する仕組みで、dek 側には同梱しません。
 
 ```toml
 [plugins.words]
@@ -189,12 +189,12 @@ import type { CheckInput, CheckOutput, PluginManifest } from "@hajimism/dek/plug
 | `name` | `dek-<name>` の `<name>` |
 | `version` | 英数字と `.`・`+`・`-` のみで構成される 64 文字以内の文字列 |
 | `check` | 省略可。省略すると検査を実行しない |
-| `page` | 省略可。`{ "api": 1, "keys": ["r"] }` の形式で、プレイヤーとビルドに組み込むページ API 1 の拡張とショートカットキーを宣言する。キーは dek 本体（`a f l m p s`）と被らない英小文字 1 字。現時点では dek 同梱の公式プラグインのみ宣言でき、サードパーティプラグインが宣言すると `dekc sync` が `unsupported` として拒否する（[ADR 33](https://github.com/hajimism/dek/blob/main/adr/0033-show-a-plugin-s-page-in-the-player-and-builds-behind-page-api-1.md)・[ADR 111](https://github.com/hajimism/dek/blob/main/adr/0111-refuse-page-declarations-on-third-party-plugins-until-a-page-protocol-exists.md)） |
+| `page` | 省略可。`{ "api": 1, "keys": ["r"] }` の形式で、プレイヤーとビルドに組み込むページ API 1 の拡張とショートカットキーを宣言する。キーは dek 本体（`a f l m p s`）と被らない英小文字 1 字。サードパーティのページスクリプトをビルドに組み込む仕組みがまだないため、現時点では dek 同梱の公式プラグインのみ宣言でき、サードパーティプラグインが宣言すると `dekc sync` が `unsupported` として拒否する |
 | `check.protocol` | 検査プロトコルのバージョン（`1`） |
 | `check.rules` | 報告しうる全ルール ID の定義。ID はプラグイン名を大文字化（`-` は `_`）し、3 桁数字を続けた形式（例：`glossary` → `GLOSSARY001`、`acme-talks` → `ACME_TALKS001`） |
 | `…severity` | `error` または `warning`。SARIF の `level` ではなくこの定義が使われ、lint を失敗させるのは `error` のみ |
 | `…summary` | 1 行、120 文字以内。SARIF のルール一覧にのみ出力 |
-| `data` | 省略可。プラグインが読み込むデータファイル一覧（`AGENTS.md` に記載される）。`{ "path": "glossary.yaml" }` はデッキ直下からの相対パス（隠しファイル・デッキ外・dek の予約パスである `script.md`・`theme.css`・`slides/`・`assets/`・`voice/`・`dist/` は不可）。`{ "path": "terms.yaml", "in": "project" }` はプロジェクト共通の `plugins/<name>/` 内ファイル（隠しファイル・フォルダ外・`plugin.json` は不可）。ページ API に渡されるのはデッキ側のファイルのみ（[ADR 35](https://github.com/hajimism/dek/blob/main/adr/0035-let-a-plugin-keep-data-for-the-whole-project-in-plugins-name.md)） |
+| `data` | 省略可。プラグインが読み込むデータファイル一覧（`AGENTS.md` に記載される）。`{ "path": "glossary.yaml" }` はデッキ直下からの相対パス（隠しファイル・デッキ外・dek の予約パスである `script.md`・`theme.css`・`slides/`・`assets/`・`voice/`・`dist/` は不可）。`{ "path": "terms.yaml", "in": "project" }` はプロジェクト共通の `plugins/<name>/` 内ファイル（隠しファイル・フォルダ外・`plugin.json` は不可）。ページ API に渡されるのはデッキ側のファイルのみ |
 
 未知のフィールドは無視されます。エージェント向けの説明文を書く自由記述欄はなく、dek がマニフェストの構造化情報だけから `AGENTS.md` の案内を生成します。マニフェストは毎回決定的に同じ結果を返すようにしてください（制限時間 10 秒）。
 

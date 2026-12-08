@@ -1,6 +1,6 @@
 // A handle names a person in URLs, as /@handle: lowercase letters, digits and single hyphens,
 // as GitHub logins are, so a GitHub login maps to one handle with nothing lost but case. Each
-// person chooses theirs once, after their first sign-in; dek.pub only suggests one (ADR 77).
+// person chooses theirs once, after their first sign-in; dek.pub only suggests one.
 
 const HANDLE_RE = /^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){0,38}$/;
 

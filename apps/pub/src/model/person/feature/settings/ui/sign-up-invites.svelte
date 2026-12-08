@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Who may sign up, as an operator sees and changes it (ADR 85): a field that takes one entry or
+  // Who may sign up, as an operator sees and changes it: a field that takes one entry or
   // several, then one row to each entry, with who added it and when, and the account made from it.
   // An entry no account was made from can be removed at once; one that was stays.
   import { untrack } from "svelte";

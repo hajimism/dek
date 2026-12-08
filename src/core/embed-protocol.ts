@@ -1,5 +1,5 @@
 // What a built deck and a page that frames it say to each other through `postMessage`: the embed
-// API (ADR 45). The player bundles this for the browser, so it holds shapes and checks only, with
+// API. The player bundles this for the browser, so it holds shapes and checks only, with
 // no zod and no Node imports. Each message is a plain object whose `type` starts with `dek:`.
 
 import { type BeatRef, type Position, resolveStop, stepKey, stepKeys } from "./step.ts";

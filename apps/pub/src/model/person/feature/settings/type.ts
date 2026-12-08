@@ -1,6 +1,6 @@
 // A person's settings, on /settings: their handle, which stays, the name everyone sees them by,
-// the links their profile shows (ADR 78), the CLI keys they hold (ADR 83), and, for an operator,
-// who may sign up (ADR 85).
+// the links their profile shows, the CLI keys they hold, and, for an operator,
+// who may sign up.
 
 import type { CliKeyInfo, SignUpInvite } from "../../../../../../../src/pub/protocol.ts";
 import type { LinksProblem } from "../../link.ts";

@@ -18,7 +18,7 @@ import type { Deck, DeckPatch } from "./type.ts";
  * that stays: a slower request cannot put back what a faster one took away. A write that fails
  * after D1 changed leaves the file narrower than the row, since `narrowAccess` closed in it
  * first, until the next change to the deck, or the next version recorded, which writes it
- * whatever changed (ADR 87).
+ * whatever changed.
  */
 export function syncAccess(deckId: string): Promise<void> {
   return writeAccess(deckId, accessOf);
@@ -27,7 +27,7 @@ export function syncAccess(deckId: string): Promise<void> {
 /**
  * Before `patch` is written to the deck's row, close in the access file whatever the patch
  * closes, and open nothing yet, so a failure between this and `syncAccess` serves no more than
- * the row allows before or after. A patch that closes nothing writes nothing (ADR 87).
+ * the row allows before or after. A patch that closes nothing writes nothing.
  */
 export function narrowAccess(deckId: string, patch: DeckPatch): Promise<void> {
   return writeAccess(deckId, (deck) => narrowing(accessOf(deck), accessOf({ ...deck, ...patch })));

@@ -1,8 +1,7 @@
 // dek.pub's Better Auth setup, on top of Void's defaults. On the deployed app one signs in with
 // GitHub, or by a link mailed to an address that has an account or may make one; email sign-up
 // with a password exists only where DEK_PUB_DEV_LOGIN is 1, for local runs and tests. An account
-// is made only for someone an operator invited, an operator, or someone a deck is shared with
-// (ADR 79, 85).
+// is made only for someone an operator invited, an operator, or someone a deck is shared with.
 // The device flow lets `dekc pub login` sign in, and the CLI then holds an API key. A new account
 // has no handle until its holder chooses one.
 
@@ -36,7 +35,7 @@ import("cloudflare:workers").then(
 
 // Better Auth answers over HTTP only what dek.pub's pages, `dekc pub` and the dev login call:
 // signing in and out, the device flow, and its own error page. Every other endpoint is closed
-// here, as it would otherwise write past dek.pub's own API and its rules (ADR 78). The server
+// here, as it would otherwise write past dek.pub's own API and its rules. The server
 // still calls some of them through `auth.api`, which these paths do not close.
 const CLOSED_PATHS = [
   // The account: its name and image go through PATCH /api/me, which reads them first; its address,
@@ -97,7 +96,7 @@ export default defineAuth(({ defaults, env }) => {
       },
     },
     // GitHub's tokens are never used after sign-in, so a copy of the database must not hand them
-    // out: they are kept encrypted with BETTER_AUTH_SECRET (ADR 94).
+    // out: they are kept encrypted with BETTER_AUTH_SECRET.
     account: { ...defaults.account, encryptOAuthTokens: true },
     socialProviders: {
       ...defaults.socialProviders,
@@ -106,7 +105,7 @@ export default defineAuth(({ defaults, env }) => {
         clientId: String(env.AUTH_GITHUB_CLIENT_ID),
         clientSecret: String(env.AUTH_GITHUB_CLIENT_SECRET),
         // The login is kept as GitHub spells it, for the profile's first link and to suggest a handle;
-        // the handle itself the person chooses after (ADR 77). Better Auth maps the profile only
+        // the handle itself the person chooses after. Better Auth maps the profile only
         // when it makes the account, so a login GitHub renames later stays as it was.
         mapProfileToUser: (profile: { login: string }) => ({ githubLogin: profile.login }),
       },
@@ -114,7 +113,7 @@ export default defineAuth(({ defaults, env }) => {
     user: {
       // Every way of making an account passes here first, and GitHub's carries the profile, login
       // and all. An account whose login is not its profile's is refused like one not invited, so
-      // a sign-up's body cannot name one (ADR 80). Signing in, and joining GitHub to an account,
+      // a sign-up's body cannot name one. Signing in, and joining GitHub to an account,
       // are never refused. Better Auth sends a browser back with `?error=not_invited`.
       validateUserInfo: async (data) => {
         if (data.source.action !== "create-user") {
@@ -130,7 +129,7 @@ export default defineAuth(({ defaults, env }) => {
         // Auth's may set it.
         handle: { type: "string", required: false, unique: true, input: false },
         // Taken as input, since Better Auth drops every other field `mapProfileToUser` gives; only
-        // GitHub's profile writes it, as `validateUserInfo` and `user.update.before` hold (ADR 80).
+        // GitHub's profile writes it, as `validateUserInfo` and `user.update.before` hold.
         githubLogin: { type: "string", required: false, input: true },
       },
     },
@@ -141,8 +140,8 @@ export default defineAuth(({ defaults, env }) => {
           before: async (user: { email: string; name?: string }) => ({
             data: { ...user, name: user.name || (user.email.split("@")[0] ?? user.email) },
           }),
-          // One made with GitHub starts its profile's links with its GitHub profile (ADR 78), and
-          // the entries that let the account in are claimed (ADR 85). Better Auth runs this once
+          // One made with GitHub starts its profile's links with its GitHub profile, and
+          // the entries that let the account in are claimed. Better Auth runs this once
           // the account is written and fails the sign-up with what it throws, and the next try is
           // a sign-in: what could not be written is logged. The person adds a link on /settings;
           // an entry left unclaimed lets in no one but the account it names, which has signed up.
@@ -194,7 +193,7 @@ export default defineAuth(({ defaults, env }) => {
       }),
       magicLink({
         expiresIn: SIGN_IN_LINK_SECONDS,
-        // The database keeps a link's token hashed, so reading it signs no one in (ADR 94).
+        // The database keeps a link's token hashed, so reading it signs no one in.
         storeToken: "hashed",
         sendMagicLink: ({ email, url }, ctx) => {
           ctx?.context.runInBackground(

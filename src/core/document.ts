@@ -63,7 +63,7 @@ export function renderDeckDocument(
   options: {
     playerScript: string;
     target: PageTarget;
-    /** Each plugin's page; only the player and the build carry them (ADR 33). */
+    /** Each plugin's page; only the player and the build carry them. */
     plugins?: PluginPage[];
   },
 ): string {

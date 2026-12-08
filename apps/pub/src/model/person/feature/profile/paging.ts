@@ -1,5 +1,5 @@
 // A profile's talks come 24 at a time. Show more loads the next 24 in place; `?page=` names each
-// 24 as a page of its own, for a crawler or a browser without scripts (ADR 74).
+// 24 as a page of its own, for a crawler or a browser without scripts.
 
 import { profilePath } from "../../profile-path.ts";
 import type { ProfileView } from "./view.ts";

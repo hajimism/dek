@@ -16,7 +16,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # The pinned version is the oldest Bun dek runs on (ADR 107). latest catches drift in Bun
+    # The pinned version is the oldest Bun dek runs on. latest catches drift in Bun
     # itself (its TOML parser, for one) before a user on a newer Bun does.
     strategy:
       fail-fast: false
@@ -32,7 +32,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: ${{ matrix.bun }}
-      # Which checks the change needs (scripts/ci-scope.ts, ADR 91). A step it does not need is
+      # Which checks the change needs (scripts/ci-scope.ts). A step it does not need is
       # skipped, not the job, so the job's required check still reports.
       - id: scope
         run: bun scripts/ci-scope.ts
@@ -88,7 +88,7 @@ jobs:
       - run: bun run typecheck:tools
       # Exports, files, and dependencies nothing uses.
       - run: bun run knip
-      # Lets Chromium's sandbox start on Ubuntu 24.04, whose AppArmor blocks user namespaces (ADR 29).
+      # Lets Chromium's sandbox start on Ubuntu 24.04, whose AppArmor blocks user namespaces.
       - if: steps.scope.outputs.root == 'true'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # tests/setup.ts sets this default, WAIT_MS * 2, but only for the first test file. The
@@ -111,7 +111,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.3
-      # Which checks the change needs (scripts/ci-scope.ts, ADR 91). A step it does not need is
+      # Which checks the change needs (scripts/ci-scope.ts). A step it does not need is
       # skipped, not the job, so the job's required check still reports.
       - id: scope
         run: bun scripts/ci-scope.ts
@@ -120,7 +120,7 @@ jobs:
       - if: steps.scope.outputs.root == 'true'
         run: bash scripts/check-package.sh
 
-  # The dek.pub server (ADR 43): its types with svelte-check on TypeScript 6, its unit tests in
+  # The dek.pub server: its types with svelte-check on TypeScript 6, its unit tests in
   # Node and components in Chromium, the serve Worker in workerd, a production build, and the
   # round trip with dekc against the dev server on Miniflare. No Cloudflare account is involved.
   pub:
@@ -138,7 +138,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.3
-      # Which checks the change needs (scripts/ci-scope.ts, ADR 91). A step it does not need is
+      # Which checks the change needs (scripts/ci-scope.ts). A step it does not need is
       # skipped, not the job, so the job's required check still reports.
       - id: scope
         run: bun scripts/ci-scope.ts
@@ -202,7 +202,7 @@ jobs:
         run: bun run build
       - if: steps.scope.outputs.pub == 'true'
         run: bun run test:e2e
-      # The Alchemy program for the zones and DNS (ADR 70): its types and the names it declares.
+      # The Alchemy program for the zones and DNS: its types and the names it declares.
       # Planning it needs the account, so infra.yml does that.
       - if: steps.scope.outputs.pub == 'true'
         run: bun run --cwd infra check
@@ -232,7 +232,7 @@ jobs:
       # doctor does not see a Nygard section left as the template's question.
       - name: No template text left in a record
         run: |
-          if grep -nE "What is the issue that we're seeing|What is the change that we're proposing|What becomes easier or more difficult" adr/*.md; then
+          if git grep -nE "What is the issue that we're seeing|What is the change that we're proposing|What becomes easier or more difficult" -- 'adr/*.md'; then
             echo "::error::Fill every section of the ADRs above."
             exit 1
           fi

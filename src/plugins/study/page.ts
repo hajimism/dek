@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 /**
- * dek-study's page (ADR 34): a sheet of stickers over the words in study.yaml. `r` lays the sheet
+ * dek-study's page: a sheet of stickers over the words in study.yaml. `r` lays the sheet
  * on and takes it off, and the page remembers which for the deck. The pointer on a sticker peels it
  * back, and the words show through. It finds each sticker's words as the check does, with
  * the same reader and the same placement, so a deck that passes lint is a deck the sheet covers.

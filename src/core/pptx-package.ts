@@ -407,7 +407,7 @@ export function pptxParts(deck: PptxDeck): Array<{ path: string; data: Uint8Arra
     relationships([[`${NS.rel}/theme`, "../theme/theme2.xml"]]),
   );
   // A picture is in the file once, however many slides show it and however often: what a theme
-  // draws on every slide that stays a picture is the same picture on each (ADR 103). A file
+  // draws on every slide that stays a picture is the same picture on each. A file
   // is found again by its bytes, among those of its kind, and answers the name it is stored by.
   const stored = new Map<string, Array<{ path: string; data: Uint8Array }>>();
   const store = (path: string, data: Uint8Array): string => {
@@ -1059,7 +1059,7 @@ function runProperties(run: PptxRun, style: Style): string {
 /**
  * Whether a run is set in a font of the theme: in its token, and drawn, for each script the run
  * holds, in the face the theme names for it. A theme's font is one face a script, and a family
- * has more: text set in the token at another weight names its own face (ADR 100).
+ * has more: text set in the token at another weight names its own face.
  */
 function followsFont(run: PptxRun, font: PptxThemeFont): boolean {
   if (run.family === undefined || run.family !== font.family) {

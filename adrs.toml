@@ -1,7 +1,7 @@
 # adrs (https://github.com/joshrotenberg/adrs) keeps the decision records in adr/.
 adr_dir = "adr"
 no_edit = true
-default_status = "accepted"
+default_status = "proposed"
 
 [generate]
 toc_prefix = "./"

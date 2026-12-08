@@ -14,7 +14,7 @@
 // - Models come in the order person, deck, comment: each may import the ones before it, and the
 //   ones after it only from a feature. A folder in `src/model/` that is not in the order fails.
 // - A deck's row is written by the deck's store and its version store, and by the comment store's
-//   thread counters, nowhere else (ADR 50).
+//   thread counters, nowhere else.
 // - A model's own files never import a `feature/`, and a feature imports no other feature.
 // - `deck/serving/` is shared with the serve Worker, so it imports only itself and the protocol,
 //   and the serve Worker imports only it.
@@ -25,6 +25,7 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { parse } from "svelte/compiler";
 import { describe, expect, it } from "vitest";
 
 const APP = resolve(import.meta.dirname, "../..");
@@ -41,6 +42,14 @@ function sources(dir: string): string[] {
   return readdirSync(join(APP, dir), { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && /\.(ts|svelte)$/.test(entry.name))
     .map((entry) => join(entry.parentPath, entry.name));
+}
+
+function rendersHtml(source: string): boolean {
+  const hasHtmlTag = (node: unknown): boolean =>
+    node !== null &&
+    typeof node === "object" &&
+    (("type" in node && node.type === "HtmlTag") || Object.values(node).some(hasHtmlTag));
+  return hasHtmlTag(parse(source, { modern: true }).fragment);
 }
 
 function importsOf(file: string): Import[] {
@@ -227,5 +236,16 @@ describe("import boundaries", () => {
 
   it("keep zod out of what the browser loads", () => {
     expect(zodInTheBrowser()).toEqual([]);
+  });
+
+  // Names, profile links, comments and translations are someone else's text, and markup made
+  // from them would run on dek.pub's origin.
+  it("render no text as markup", () => {
+    expect(rendersHtml("{#if text}<p>{ @html text}</p>{/if}")).toBe(true);
+    expect(rendersHtml("<!-- {@html text} --><p>{text}</p>")).toBe(false);
+    const raw = [...sources("src"), ...sources("pages")]
+      .filter((file) => file.endsWith(".svelte") && rendersHtml(readFileSync(file, "utf8")))
+      .map((file) => relative(APP, file));
+    expect(raw).toEqual([]);
   });
 });

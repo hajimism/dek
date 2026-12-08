@@ -1,5 +1,5 @@
 // Until the signed-in account has chosen a handle, every page sends it to choose one first, and
-// back to the page it asked for after (ADR 77). Only a page is sent, whether the browser opens it
+// back to the page it asked for after. Only a page is sent, whether the browser opens it
 // or Void's router asks for its data (`x-voidpages`): a feed, a script or a stylesheet the welcome
 // page needs answers as before, and the API answers `handle_needed` itself.
 

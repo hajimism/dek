@@ -1,7 +1,7 @@
 // Grants in D1. A grant by email address waits for an account to show it owns the address; it is
 // then claimed for that account, by claimGrants, so later it holds even if the address changes.
 // That happens when the account signs in, or when the grant is made to an address an account has
-// verified already; reading a deck never writes (ADR 73).
+// verified already; reading a deck never writes.
 
 import { decks, grants, invitations } from "@schema";
 import type { Context } from "hono";
@@ -275,7 +275,7 @@ async function takeInvitation(inviterId: string): Promise<void> {
 
 /**
  * Whether a grant on any deck waits for `email`, as one that may sign in by a link. Only a deck
- * that is there counts: a grant made while its deck was being deleted can outlive it (ADR 82), and
+ * that is there counts: a grant made while its deck was being deleted can outlive it, and
  * would otherwise let its address make an account.
  */
 export async function hasWaitingGrant(email: string): Promise<boolean> {

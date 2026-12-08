@@ -61,7 +61,7 @@ const skill = skillText("dek");
 
 /**
  * The commands each skill may name. A skill for work a newer dek added names that command too,
- * and first has the agent ask the installed dek whether it has that work (ADR 105).
+ * and first has the agent ask the installed dek whether it has that work.
  */
 const SKILL_FLOORS: Record<(typeof SKILLS)[number], ReadonlySet<string>> = {
   dek: SKILL_FLOOR,

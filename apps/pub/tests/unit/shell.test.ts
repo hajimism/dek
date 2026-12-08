@@ -102,6 +102,12 @@ describe("applyAppHeaders", () => {
     expect(headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
   });
 
+  it("keeps a link talk's key, in its query, from the sites a page links to", () => {
+    expect(applied("https://dek.pub/@demo/talk?key=x").get("referrer-policy")).toBe(
+      "strict-origin-when-cross-origin",
+    );
+  });
+
   it("keeps a policy the answer already has", () => {
     const own = new Headers({ "content-security-policy": "default-src 'none'" });
     expect(applied("https://dek.pub/", own).get("content-security-policy")).toBe(

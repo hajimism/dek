@@ -33,7 +33,7 @@ export const PATCH = defineHandler((c) =>
 
 /**
  * Delete the talk for good: by its owner, or by an operator of dek.pub, for a takedown. An
- * operator's is logged by the IDs alone (ADR 82).
+ * operator's is logged by the IDs alone.
  */
 export const DELETE = defineHandler((c) =>
   api(async (): Promise<DeckDeleted> => {

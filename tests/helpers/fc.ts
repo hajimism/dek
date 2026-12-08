@@ -4,12 +4,12 @@ import fc from "fast-check";
 
 /**
  * How every generated-input test runs, set in one place so the suite's cost and its seed are one
- * decision (ADR 26). Each property runs `RUNS` times from a seed chosen once per run of the suite.
+ * decision. Each property runs `RUNS` times from a seed chosen once per run of the suite.
  * A synchronous one gives up early, as passed, past `TIME_LIMIT_MS`. An asynchronous one runs every
  * run to its end: fast-check would stop waiting for the run in flight and leave it running into
  * the next test, so it names a count small enough to need no limit. A failure prints its seed, the
  * path to its shrunk counterexample, and the command that replays it. The variables are named for
- * fast-check, outside the `DEK_` namespace ADR 12 keeps for dek's users, and either of the first
+ * fast-check, outside the `DEK_` namespace, which is dek's users' alone, and either of the first
  * two lifts the time limit, since a run asked for by hand is searched in full:
  *
  * - `FC_SEED`: run every property from this seed.

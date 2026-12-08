@@ -1,7 +1,7 @@
 // Who may make an account on dek.pub. It opens by invitation: an operator lists the addresses and
-// GitHub logins it lets in, from /settings (ADR 85), and a person a deck is shared with by address
-// gets in too, so a reviewer needs no invitation of their own (ADR 79), and so does an operator, by
-// the address `DEK_PUB_OPERATORS` lists (ADR 82). Signing in to an account that exists is never
+// GitHub logins it lets in, from /settings, and a person a deck is shared with by address
+// gets in too, so a reviewer needs no invitation of their own, and so does an operator, by
+// the address `DEK_PUB_OPERATORS` lists. Signing in to an account that exists is never
 // held to it.
 
 import { inviteEntriesOf } from "./sign-up-invite.ts";

@@ -1,6 +1,6 @@
 // `/sitemap.xml`: the pages dek.pub lets search engines index, and nothing that says `noindex`.
 // The landing and About pages come in each language, each naming the others; then the public talks,
-// newest first, and the profile of everyone who gave one (ADR 72).
+// newest first, and the profile of everyone who gave one.
 
 import { DEFAULT_LANG, LANGS } from "../../../../common/i18n.ts";
 import { xmlText } from "../../../../common/xml.ts";

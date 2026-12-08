@@ -16,7 +16,7 @@ import {
  * plugin serves it: dek asks for a code, a person approves it in a browser, and dek, which polls
  * until then, trades the token it gets for an API key of its own. The code is kept in the user's
  * config folder while it waits, so a run that stops, as an agent's does after printing the code,
- * leaves the next run to wait for the same approval (ADR 47).
+ * leaves the next run to wait for the same approval.
  */
 
 const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
