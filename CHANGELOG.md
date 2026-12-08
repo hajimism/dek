@@ -2,6 +2,14 @@
 
 Release notes for `@hajimism/dek`. From 0.1.0 on, release-please writes this file from the Conventional Commits on `main`.
 
+## [0.8.2](https://github.com/hajimism/dek/compare/v0.8.1...v0.8.2) (2026-12-08)
+
+
+### Documentation
+
+* move security guarantees and operating rules out of ADRs ([cbe0b82](https://github.com/hajimism/dek/commit/cbe0b82c1dc3e902ad98ff13503be9e9e3f5481b))
+* replace historical ADR citations with local rationale ([be4ac62](https://github.com/hajimism/dek/commit/be4ac62de39dbab60f7770d686024c03eca8f8de))
+
 ## [0.8.1](https://github.com/hajimism/dek/compare/v0.8.0...v0.8.1) (2026-11-29)
 
 
