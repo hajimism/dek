@@ -18,6 +18,13 @@ describe("launchFailure", () => {
     expect(launchFailure(new Error(SANDBOX_FAILED))).toBe(SANDBOX_REASON);
   });
 
+  test("ignores terminal colors around the call log and the fallback message", () => {
+    const line = new Error(`\x1b[2m  - [pid=7][err] ${SANDBOX_REASON}\x1b[22m`);
+    expect(chromiumFailure(line)).toBe(SANDBOX_REASON);
+    expect(launchFailure(line)).toBe(SANDBOX_REASON);
+    expect(launchFailure(new Error(`\x1b[31m${CHROMIUM_MISSING}\x1b[39m`))).toBe(CHROMIUM_MISSING);
+  });
+
   test("takes Chromium's first line of error where it names no sandbox", () => {
     expect(launchFailure(new Error(ZYGOTE_FAILED))).toBe(ZYGOTE_REASON);
   });
