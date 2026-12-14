@@ -143,6 +143,104 @@ describe("dekc pub publish", () => {
     },
   );
 
+  test.serial("stops before creating a deck when a slide changes during rendering", async () => {
+    await withFakePub(async (fake) => {
+      signIn(fake);
+      await withTempProject(spec(), async (root) => {
+        const dir = join(root, "decks", "Why_Dek");
+        const worker = join(root, "edit.ts");
+        writeFileSync(
+          worker,
+          `await Bun.write(${JSON.stringify(join(dir, "slides", "speed.html"))}, ${JSON.stringify(slide("edited"))});
+          await import(${JSON.stringify(fakePlaywright)});`,
+        );
+        const result = await publish(fake, root, ["--slug", "new-talk"], {
+          DEK_PLAYWRIGHT: worker,
+        });
+        expect(jsonStdout<Json>(result)).toMatchObject({
+          ok: false,
+          error: { hint: expect.stringContaining("dekc pub publish Why_Dek --slug new-talk") },
+        });
+        expect(fake.requests).toEqual([]);
+        expect(readFileSync(join(dir, "script.md"), "utf8")).toBe(SCRIPT);
+      });
+    });
+  });
+
+  for (const edit of ["script", "slide"]) {
+    test.serial(
+      `keeps a ${edit} edit during deck creation and retries on the same ID`,
+      async () => {
+        await withFakePub(async (fake) => {
+          signIn(fake);
+          await withTempProject(spec(), async (root) => {
+            const dir = join(root, "decks", "Why_Dek");
+            const script = join(dir, "script.md");
+            const path = edit === "script" ? script : join(dir, "slides", "speed.html");
+            fake.respond = (request) => {
+              if (request.path === "/api/decks") {
+                writeFileSync(
+                  path,
+                  edit === "script"
+                    ? SCRIPT.replace("速くなりました。", "edited")
+                    : slide("edited"),
+                );
+              }
+              return undefined;
+            };
+            const result = await publish(fake, root, ["--slug", "new-talk"]);
+            expect(jsonStdout<Json>(result)).toMatchObject({
+              ok: false,
+              error: { hint: expect.stringContaining("`dekc pub publish Why_Dek`") },
+            });
+            expect(fake.requests.map((request) => request.path)).toEqual(["/api/decks"]);
+            const [id] = fake.decks.keys();
+            expect(readFileSync(script, "utf8")).toContain(`pub: ${id}`);
+            expect(readFileSync(path, "utf8")).toContain("edited");
+            expect(jsonStdout<Json>(await publish(fake, root))).toMatchObject({
+              ok: true,
+              id,
+              n: 1,
+              frontmatterWritten: false,
+            });
+            expect(readFileSync(join(dir, ".cache", "pub", "public.html"), "utf8")).toContain(
+              "edited",
+            );
+            expect(fake.decks.size).toBe(1);
+          });
+        });
+      },
+    );
+  }
+
+  for (const [kind, text] of [
+    ["unfinished frontmatter", "---\ntitle:"],
+    ["another pub ID", SCRIPT.replace("duration:", "pub: d_1234567890\nduration:")],
+  ] as const) {
+    test.serial(`leaves ${kind} alone and reports the new deck ID`, async () => {
+      await withFakePub(async (fake) => {
+        signIn(fake);
+        await withTempProject(spec(), async (root) => {
+          const path = join(root, "decks", "Why_Dek", "script.md");
+          fake.respond = (request) => {
+            if (request.path === "/api/decks") {
+              writeFileSync(path, text);
+            }
+            return undefined;
+          };
+          const result = await publish(fake, root);
+          const [id] = fake.decks.keys();
+          expect(jsonStdout<Json>(result)).toMatchObject({
+            ok: false,
+            error: { hint: expect.stringContaining(`pub: ${id}`) },
+          });
+          expect(fake.requests.map((request) => request.path)).toEqual(["/api/decks"]);
+          expect(readFileSync(path, "utf8")).toBe(text);
+        });
+      });
+    });
+  }
+
   test.serial(
     "puts the next version on the current one, makes it current, and records every rename",
     async () => {
@@ -197,6 +295,9 @@ describe("dekc pub publish", () => {
         slides: { intro: "<div>no section</div>\n", speed: slide("speed") },
       } as never;
       await withTempProject(broken, async (root) => {
+        // Failure to collect the archive must not hide the actionable slide diagnostics.
+        const dir = join(root, "decks", "Why_Dek");
+        symlinkSync(join(dir, "absent.txt"), join(dir, "dangling.txt"));
         const result = await publish(fake, root);
         expect(result.exitCode).toBe(1);
         const json = jsonStdout<Json & { diagnostics: Array<{ severity: string }> }>(result);
@@ -487,7 +588,7 @@ describe("dekc pub publish", () => {
         await withTempProject(spec(), async (root) => {
           const deckDir = join(root, "decks", "Why_Dek");
           const scriptPath = join(deckDir, "script.md");
-          // A broken symlink inside the deck causes deckSource() inside prepareVersion() to throw.
+          // A broken symlink inside the deck causes deckSource() to throw.
           symlinkSync(join(deckDir, "does-not-exist.txt"), join(deckDir, "dangling.txt"));
           const result = await publish(fake, root);
           expect(result.exitCode).toBe(1);

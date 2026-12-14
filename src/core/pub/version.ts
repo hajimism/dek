@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import {
   fileName,
   MAX_VERSION_BYTES,
@@ -9,10 +10,12 @@ import {
 import { loadConfig } from "../config.ts";
 import { renderDeckDocument } from "../document.ts";
 import { DekError } from "../error.ts";
+import { withFrontmatterKey } from "../frontmatter-key.ts";
+import { parseScript } from "../parse.ts";
 import type { PlaywrightRunner } from "../playwright.ts";
 import { pluginPages } from "../plugin-host.ts";
 import type { Project, ProjectDeck } from "../resolve.ts";
-import { requireInside, writeInside } from "../safe-fs.ts";
+import { readSourceIfExists, requireInside, writeInside } from "../safe-fs.ts";
 import { coverShot, slideShots } from "../shot/still.ts";
 import { slideMap } from "../slide-map.ts";
 import { writeTar } from "../tar-write.ts";
@@ -41,9 +44,38 @@ export type PreparedVersion = {
 
 type Target = { project: Project; deck: ProjectDeck };
 
+type SourceSnapshot = {
+  files: ReadonlyMap<string, Uint8Array>;
+  scriptPath: string;
+  script: string;
+  matches: () => boolean;
+};
+
+/** Capture the inputs to source.tar. The script resolved by the CLI must still describe this deck. */
+export function captureSource(target: Target): SourceSnapshot | undefined {
+  const { deck } = target;
+  const files = sourceFiles(target);
+  const scriptPath = `decks/${deck.name}/script.md`;
+  const bytes = files.get(scriptPath);
+  if (!bytes) {
+    return undefined;
+  }
+  const script = Buffer.from(bytes).toString("utf8");
+  if (!isDeepStrictEqual(parseScript(script, deck.scriptPath), deck.deck)) {
+    return undefined;
+  }
+  return {
+    files,
+    scriptPath,
+    script,
+    matches: () => isDeepStrictEqual(files, sourceFiles(target)),
+  };
+}
+
 export async function prepareVersion(
   { project, deck }: Target,
   options: {
+    source: SourceSnapshot;
     playerScript: string;
     /** The pages of the plugins dek ships, compiled, by name, as a build takes them. */
     pluginScripts: Record<string, string>;
@@ -64,7 +96,7 @@ export async function prepareVersion(
     prepared("full", page({}), "text/html"),
     prepared("public", page({ public: true }), "text/html"),
     prepared("bare", page({ public: true, script: false }), "text/html"),
-    prepared("source", deckSource({ project, deck }), "application/x-tar"),
+    prepared("source", writeTar(options.source.files), "application/x-tar"),
   ];
   const cover = await coverShot(deck, options.runner);
   if (cover !== undefined) {
@@ -81,17 +113,57 @@ export async function prepareVersion(
   };
 }
 
-/**
- * Rebuild only `source.tar` and `slideMap` after `script.md` was updated (for example with `pub:`),
- * reusing the already-built HTML pages and screenshots.
- */
-export function refreshPreparedSource(target: Target, version: PreparedVersion): PreparedVersion {
-  const source = prepared("source", deckSource(target), "application/x-tar");
+/** Only our pub: line may change. It moves headings and changes the source archive. */
+export function refreshPreparedSource(
+  target: Target,
+  version: PreparedVersion,
+  snapshot: SourceSnapshot,
+  id: string,
+): { deck: ProjectDeck; version: PreparedVersion } | undefined {
+  writePubId(target, id, snapshot.script);
+  const after = withFrontmatterKey(snapshot.script, "pub", id);
+  const files = new Map(snapshot.files);
+  files.set(snapshot.scriptPath, new TextEncoder().encode(after));
+  if (!isDeepStrictEqual(files, sourceFiles(target))) {
+    return undefined;
+  }
+  const deck = { ...target.deck, deck: parseScript(after, target.deck.scriptPath) };
+  const source = prepared("source", writeTar(files), "application/x-tar");
   return {
-    ...version,
-    files: version.files.map((file) => (file.field === "source" ? source : file)),
-    slideMap: slideMap(target.deck, "public", "audience"),
+    deck,
+    version: {
+      ...version,
+      files: version.files.map((file) => (file.field === "source" ? source : file)),
+      slideMap: slideMap(deck, "public", "audience"),
+    },
   };
+}
+
+/** Keep edits made while the server created the deck. Never replace a competing pub: or a deletion. */
+function writePubId({ project, deck }: Target, id: string, original: string): void {
+  const source = readSourceIfExists(deck.scriptPath, project.root);
+  const conflict = new DekError(
+    `script.md changed while dek.pub created ${id}; no version was uploaded`,
+    {
+      path: deck.scriptPath,
+      hint: `check script.md and set pub: ${id} to use the new deck, then publish again`,
+    },
+  );
+  if (source === undefined) {
+    throw conflict;
+  }
+  if (source !== original) {
+    let pub: string | undefined;
+    try {
+      pub = parseScript(source, deck.scriptPath).pub;
+    } catch {
+      throw conflict;
+    }
+    if (pub) {
+      throw conflict;
+    }
+  }
+  writeInside(deck.scriptPath, withFrontmatterKey(source, "pub", id), project.root);
 }
 
 /** Keep each prepared file under the deck's `.cache/pub/`, as it is sent. */
@@ -115,7 +187,11 @@ export function sha256(bytes: Uint8Array): string {
  * `decks/<deck>/` but `dist/`, `.cache/`, and the names that start with a dot, such as
  * `.DS_Store`, and `effective-config.json`, the dek.toml values in effect when it was published.
  */
-export function deckSource({ project, deck }: Target): Uint8Array<ArrayBuffer> {
+export function deckSource(target: Target): Uint8Array<ArrayBuffer> {
+  return writeTar(sourceFiles(target));
+}
+
+function sourceFiles({ project, deck }: Target): Map<string, Uint8Array> {
   const files = new Map<string, Uint8Array>();
   let size = 0;
   const walk = (rel: string) => {
@@ -153,7 +229,7 @@ export function deckSource({ project, deck }: Target): Uint8Array<ArrayBuffer> {
     "effective-config.json",
     new TextEncoder().encode(`${JSON.stringify(config, null, 2)}\n`),
   );
-  return writeTar(files);
+  return files;
 }
 
 /**

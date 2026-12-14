@@ -43,6 +43,8 @@ Publish does what you would do by hand before sharing a talk, and stops where yo
 3. It takes a picture of each slide at its last beat, as `dekc shot` does, for the script article, and of the first for the link preview, when Playwright is installed.
 4. It packs the deck's source, without `dist/` and `.cache/`, so `dekc pub status` can tell whether the current version is what you have.
 
+If dek detects a change to the archived source during rendering or while creating the deck, it stops before uploading the version. Finish editing and run `dekc pub publish` again. Keep any `pub` ID already written so the retry uses the same deck.
+
 The first publish makes the deck on dek.pub and writes its ID into `script.md`:
 
 ```yaml
