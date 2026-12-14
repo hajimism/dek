@@ -117,7 +117,7 @@ From inside the deck:
 bunx dekc
 ```
 
-The server generates a skeleton slide for every heading. The first section takes the deck title as its heading; "The one thing to take home" becomes a slide with its beats listed one by one. Every save re-renders, re-syncs, and lints. Open the printed URL, press the right arrow, and watch the beats appear in order.
+The server generates a skeleton slide for every heading. The first section takes the deck title as its heading; "The one thing to take home" becomes a slide with its beats listed one by one. Saving the script re-syncs the slides, renders them, and runs lint. The server also watches `assets/` paths written directly in slide HTML, slide CSS, and the deck’s `theme.css`. Adding a missing image, replacing a file, or removing it refreshes the page and runs lint again. Open the printed URL, press the right arrow, and watch the beats appear in order.
 
 You never need to run `dekc sync` or `dekc lint` by hand while the server is up.
 

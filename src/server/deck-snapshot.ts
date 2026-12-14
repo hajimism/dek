@@ -5,6 +5,7 @@ import type { LiveEvent } from "../core/live-protocol.ts";
 import { deckProjectRoot } from "../core/path.ts";
 import { deckData, pinnedPlugins } from "../core/plugin-host.ts";
 import { listSlideFiles, type SlideSidecar } from "../core/resolve.ts";
+import { type AssetSnapshot, assetSnapshot, assetsChanged } from "./deck-assets.ts";
 
 /** Modification times by name; a file that is gone is left out. */
 export type Mtimes = Record<string, number>;
@@ -13,6 +14,7 @@ export type Mtimes = Record<string, number>;
 export type DeckSnapshot = {
   script: number;
   theme: number;
+  assets: AssetSnapshot;
   /** `slides/<slug>.html`, and each sidecar kind, keyed by slug. */
   slides: Mtimes;
   styles: Mtimes;
@@ -40,13 +42,17 @@ export type DeckChange = {
   synth: boolean;
 };
 
-export function takeSnapshot(deckDir: string): DeckSnapshot {
+export function takeSnapshot(deckDir: string, previous?: DeckSnapshot): DeckSnapshot {
   const paths = deckPaths(deckDir);
+  const theme = mtime(paths.theme);
+  const slides = slideMtimes(deckDir);
+  const styles = slideMtimes(deckDir, ".css");
   return {
     script: mtime(paths.script),
-    theme: mtime(paths.theme),
-    slides: slideMtimes(deckDir),
-    styles: slideMtimes(deckDir, ".css"),
+    theme,
+    slides,
+    styles,
+    assets: assetSnapshot(deckDir, theme, slides, styles, previous?.assets),
     scripts: slideMtimes(deckDir, ".ts"),
     javascript: slideMtimes(deckDir, ".js"),
     voice: voiceMtimes(paths.voice),
@@ -115,8 +121,17 @@ export function diffSnapshot(prev: DeckSnapshot, next: DeckSnapshot): DeckChange
       }
     }
   }
-  // A plugin's page reads its data once, as the page loads, so a change reloads the page.
-  if (!sync && changedKeys(prev.plugins, next.plugins).length > 0) {
+  // A shared image or font may change every slide. Reload the page to refetch the same URL.
+  const assets = assetsChanged(prev.assets, next.assets);
+  if (assets) {
+    lint({});
+  }
+  const plugins = changedKeys(prev.plugins, next.plugins).length > 0;
+  if (
+    !sync &&
+    (assets || plugins) &&
+    !events.some((event) => event.type === "sync" || event.type === "reload-script")
+  ) {
     events.push({ type: "reload-script", slugs: [] });
   }
   const synth = sync || changedKeys(prev.voice, next.voice).length > 0;

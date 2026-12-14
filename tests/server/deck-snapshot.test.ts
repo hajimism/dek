@@ -8,11 +8,13 @@ import {
   mergeScope,
   takeSnapshot,
 } from "../../src/server/deck-snapshot.ts";
+import { writeEdit } from "../helpers/fs.ts";
 import { withTempProject } from "../helpers/project.ts";
 
 const base: DeckSnapshot = {
   script: 1,
   theme: 1,
+  assets: { sources: new Map(), files: new Map() },
   slides: { intro: 1, end: 1 },
   styles: { intro: 1 },
   scripts: { intro: 1 },
@@ -131,6 +133,58 @@ describe("mergeScope", () => {
 });
 
 describe("takeSnapshot", () => {
+  test("follows CSS, srcset and missing assets without scanning unrelated files or reloading for a new reference", async () => {
+    await withTempProject(
+      {
+        decks: [
+          {
+            name: "demo",
+            theme: '.slide { background: url("assets/tile.svg#bg") }',
+            styles: { intro: ".slide { background: url(assets/tile.svg),url(assets/bg.jpg) }" },
+            slides: {
+              intro:
+                '<section class="slide"><img srcset="assets/nested/a.png 1x, assets/b.png 2x"></section>',
+            },
+          },
+        ],
+      },
+      async (root) => {
+        const dir = join(root, "decks", "demo");
+        const before = takeSnapshot(dir);
+        expect([...before.assets.files.keys()].sort()).toEqual([
+          "b.png",
+          "bg.jpg",
+          "nested/a.png",
+          "tile.svg",
+        ]);
+        writeFileSync(join(dir, "assets", "unused.png"), "unused");
+        const same = takeSnapshot(dir, before);
+        expect(diffSnapshot(before, same).events).toEqual([]);
+        writeFileSync(join(dir, "assets", "tile.svg"), "<svg/>");
+        const tile = takeSnapshot(dir, same);
+        expect(diffSnapshot(same, tile)).toEqual({
+          sync: false,
+          synth: false,
+          diagnose: {},
+          events: [{ type: "reload-script", slugs: [] }],
+        });
+        await writeEdit(
+          join(dir, "slides", "intro.html"),
+          '<section class="slide"><img src="assets/unused.png"></section>',
+        );
+        const edited = takeSnapshot(dir, tile);
+        expect(diffSnapshot(tile, edited).events).toEqual([
+          { type: "reload-slide", slug: "intro" },
+        ]);
+        expect([...edited.assets.files.keys()].sort()).toEqual([
+          "bg.jpg",
+          "tile.svg",
+          "unused.png",
+        ]);
+      },
+    );
+  });
+
   test("watches each pinned plugin's lock, and the data files it declares in this deck, not the project's", async () => {
     await withTempProject(
       {
