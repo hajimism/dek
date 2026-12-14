@@ -24,10 +24,6 @@ export function formatSectionScript(section: SectionBodies): string {
   return joinSectionBodies(section, "\n\n");
 }
 
-function speechChars(text: string): number {
-  return stripBlockquotes(text).replace(/\s+/g, "").length;
-}
-
 /** The rate a deck is spoken at, from its own frontmatter. */
 type SpeakingRate = Pick<Deck, "cjk_per_minute" | "latin_per_minute">;
 
@@ -45,7 +41,7 @@ function estimateSeconds(text: string, rate: SpeakingRate): number {
   const words = rest.split(/\s+/).filter(Boolean).length;
   const cjkMinutes = rate.cjk_per_minute > 0 ? cjk / rate.cjk_per_minute : 0;
   const latinMinutes = rate.latin_per_minute > 0 ? words / rate.latin_per_minute : 0;
-  return Math.round((cjkMinutes + latinMinutes) * 60);
+  return (cjkMinutes + latinMinutes) * 60;
 }
 
 export function parseDurationSeconds(duration?: string): number | undefined {
@@ -72,22 +68,25 @@ export type TimedSection = {
 };
 
 export function sectionTiming(deck: TimedDeck): TimedSection[] {
-  const rows = deck.sections.map((section) => {
-    const text = speechText(section);
-    return {
-      slug: section.slug,
-      chars: speechChars(text),
-      estimateSeconds: estimateSeconds(text, deck),
-    };
-  });
-  const totalChars = rows.reduce((sum, row) => sum + row.chars, 0);
-  const durationSeconds = parseDurationSeconds(deck.duration);
-
-  return rows.map((row) => ({
-    slug: row.slug,
-    estimateSeconds: row.estimateSeconds,
-    ...(durationSeconds !== undefined && totalChars > 0
-      ? { budgetSeconds: Math.round((durationSeconds * row.chars) / totalChars) }
-      : {}),
+  const rows = deck.sections.map((section) => ({
+    slug: section.slug,
+    seconds: estimateSeconds(speechText(section), deck),
   }));
+  const total = rows.reduce((sum, row) => sum + row.seconds, 0);
+  const slot = parseDurationSeconds(deck.duration);
+
+  // Round boundaries, so fractions carry into the next section and the last ends at the slot.
+  let elapsed = 0;
+  let start = 0;
+  return rows.map(({ slug, seconds }) => {
+    const row = { slug, estimateSeconds: Math.round(seconds) };
+    if (slot === undefined || total === 0) {
+      return row;
+    }
+    elapsed += seconds;
+    const end = Math.round(slot * (elapsed / total));
+    const budgetSeconds = end - start;
+    start = end;
+    return { ...row, budgetSeconds };
+  });
 }
