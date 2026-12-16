@@ -5,7 +5,6 @@ import { lintDeck, lintProject } from "../core/lint.ts";
 import { parsePublicUrl } from "../core/ogp.ts";
 import { PLAYWRIGHT_INSTALL, type PlaywrightRunner } from "../core/playwright.ts";
 import { trackDrawing, type Unsandboxed } from "../core/sandbox.ts";
-import { slideMap } from "../core/slide-map.ts";
 import type { SlideMap } from "../pub/protocol.ts";
 import { playerScript, pluginPageScripts } from "../runtime/player.ts";
 import { RENDERED_RULES, type SkippedCheck, skippedChecks, visualSkipped } from "./result.ts";
@@ -24,7 +23,7 @@ export type BuildCliResult = {
   diagnostics: Diagnostic[];
   /**
    * What each deck built holds, slide by slide, in the order of `outs`: its steps and its script
-   * as the build's reader has it, so a `--public` build's map has no stage directions.
+   * as the build's reader has it, so a `--no-script` build's map has no script either.
    */
   slideMaps: SlideMap[];
   /** Why some deck has no preview image, said once per reason. */
@@ -63,12 +62,10 @@ export async function buildCommand(
   }
   const script = await playerScript();
   const pluginScripts = await pluginPageScripts();
-  const reader = options.public ? "audience" : "speaker";
   const { value: results, unsandboxed } = await trackDrawing(() =>
     Promise.all(
-      decks.map(async (entry) => ({
-        entry,
-        ...(await buildDeck(
+      decks.map((entry) =>
+        buildDeck(
           { project, deck: entry },
           {
             playerScript: script,
@@ -79,8 +76,8 @@ export async function buildCommand(
             ...(options.script === false ? { script: false as const } : {}),
             ...(options.runner ? { runner: options.runner } : {}),
           },
-        )),
-      })),
+        ),
+      ),
     ),
   );
   const diagnostics = [
@@ -96,7 +93,7 @@ export async function buildCommand(
     outs: results.map((result) => result.outPath),
     images: results.flatMap((result) => ("image" in result ? [result.image] : [])),
     diagnostics,
-    slideMaps: results.map((result) => slideMap(result.entry, result.outPath, reader)),
+    slideMaps: results.map((result) => result.slideMap),
     ...skippedChecks([
       ...skipped,
       visualSkipped("dekc lint --visual", {

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { buildCommand } from "../../src/cli/build.ts";
+import { type BuildCliResult, buildCommand } from "../../src/cli/build.ts";
 import { COMMANDS } from "../../src/cli/commands.ts";
 import { contractIssues, printedBy } from "../../src/cli/contract.ts";
 import { defaultTheme } from "../../src/cli/files.ts";
@@ -413,7 +413,7 @@ title: Demo
 
 今日は三つ話します。
 
-### chart {#chart}
+### 図の説明 {#chart}
 
 速くなりました。
 `;
@@ -436,7 +436,7 @@ title: Demo
         expect(alpha?.slides.map((slide) => slide.slug)).toEqual(["intro"]);
         expect(alpha?.slides[0]?.steps).toEqual([
           { step: "0", title: "intro" },
-          { step: "chart", id: "chart", title: "chart" },
+          { step: "chart", id: "chart", title: "図の説明" },
         ]);
         expect(alpha?.slides[0]?.paragraphs).toEqual(["今日は三つ話します。", "速くなりました。"]);
         expect(alpha?.slides[0]?.script).toContain("目次は読み上げない");
@@ -450,25 +450,39 @@ title: Demo
       },
     );
   });
-});
 
-describe("dekc build --no-script", () => {
-  test("builds the slides alone, with no script in the page", async () => {
-    const script = "---\ntitle: Demo\n---\n\n## intro\n\n今日は三つ話します。\n";
-    await withTempProject(
-      { decks: [{ name: "demo", script, slides: { intro: introHtml } }] },
-      async (root) => {
-        const deckDir = join(root, "decks", "demo");
-        const line = parseCommandLine(["build", "--no-script"]);
-        const result = (await COMMANDS.build.run({
-          cwd: deckDir,
-          flags: line.values,
-          args: {},
-          target: resolveDecks(deckDir),
-        })) as { outs: string[] };
-        const html = await readFile(result.outs[0] ?? "", "utf8");
-        expect(html).not.toContain("今日は三つ話します");
-      },
-    );
-  });
+  for (const flags of [["--no-script"], ["--public", "--no-script"]]) {
+    test(`${flags.join(" ")} keeps the script and beat headings out of both the page and its map`, async () => {
+      await withTempProject(
+        { decks: [{ name: "demo", script, slides: { intro: introHtml } }] },
+        async (root) => {
+          const deckDir = join(root, "decks", "demo");
+          const argv = ["build", "--json", ...flags];
+          const result = (await COMMANDS.build.run({
+            cwd: deckDir,
+            flags: parseCommandLine(argv).values,
+            args: {},
+            target: resolveDecks(deckDir),
+          })) as BuildCliResult;
+          expect(contractIssues(printedBy(argv), { ok: true, ...result })).toEqual([]);
+          const html = await readFile(result.outs[0] ?? "", "utf8");
+          const map = result.slideMaps[0]?.slides[0];
+          expect(map?.script).toBe("");
+          expect(map?.paragraphs).toEqual([]);
+          expect(map?.steps).toEqual([
+            { step: "0", title: "intro" },
+            { step: "chart", id: "chart", title: "" },
+          ]);
+          for (const text of [
+            "目次は読み上げない",
+            "今日は三つ話します",
+            "速くなりました",
+            "図の説明",
+          ]) {
+            expect(html).not.toContain(text);
+          }
+        },
+      );
+    });
+  }
 });

@@ -201,7 +201,7 @@ a b c d e f g h i j k l m
     );
   });
 
-  test("ignores blockquotes and splits duration by character count", async () => {
+  test("splits duration by speaking time across languages and ignores stage directions", async () => {
     await withTempProject(
       {
         decks: [
@@ -209,18 +209,18 @@ a b c d e f g h i j k l m
             name: "demo",
             script: `---
 title: Demo
-duration: 10m
+duration: 2m
 ---
 
 ## intro
 
-あいうえお
+${"あ".repeat(300)}
 
 > これは数えない
 
 ## architecture
 
-かきくけこさしすせそ
+${Array(130).fill("hello").join(" ")}
 `,
             slides: { intro: introHtml },
           },
@@ -231,17 +231,17 @@ duration: 10m
         if (result.kind !== "deck") {
           throw new Error("expected deck");
         }
-        expect(result.duration).toBe("10m");
-        expect(result.estimateSeconds).toBe(3);
+        expect(result.duration).toBe("2m");
+        expect(result.estimateSeconds).toBe(120);
         expect(result.sections[0]).toMatchObject({
           slug: "intro",
-          estimateSeconds: 1,
-          budgetSeconds: 200,
+          estimateSeconds: 60,
+          budgetSeconds: 60,
         });
         expect(result.sections[1]).toMatchObject({
           slug: "architecture",
-          estimateSeconds: 2,
-          budgetSeconds: 400,
+          estimateSeconds: 60,
+          budgetSeconds: 60,
         });
       },
     );

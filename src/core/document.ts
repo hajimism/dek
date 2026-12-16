@@ -58,15 +58,22 @@ export function renderDeckHtml(
   return renderDeckDocument(resolveDeck(dir).deck, options);
 }
 
-export function renderDeckDocument(
+type DocumentOptions = {
+  playerScript: string;
+  target: PageTarget;
+  /** Each plugin's page; only the player and the build carry them. */
+  plugins?: PluginPage[];
+};
+
+export function renderDeckDocument(deck: ProjectDeck, options: DocumentOptions): string {
+  return renderDeckPage(deck, options).html;
+}
+
+/** Keep the reader with the page so the build's map uses the same disclosure decision. */
+export function renderDeckPage(
   deck: ProjectDeck,
-  options: {
-    playerScript: string;
-    target: PageTarget;
-    /** Each plugin's page; only the player and the build carry them. */
-    plugins?: PluginPage[];
-  },
-): string {
+  options: DocumentOptions,
+): { html: string; reader: ScriptReader } {
   const { target } = options;
   const mode: PageMode =
     target.kind === "dev" ? target.mode : target.kind === "build" ? "player" : "video";
@@ -77,11 +84,10 @@ export function renderDeckDocument(
   // hours of rendering would show slides without their motion, so a broken script stops it.
   const standalone = !live;
   const strictScripts = target.kind === "video";
+  const reader = target.kind === "build" ? buildReader(target) : "speaker";
   const includeNotes =
-    target.kind === "dev"
-      ? target.includeNotes
-      : target.kind === "build" && target.script !== false;
-  const data = presenterSlides(deck, scriptReader(target)).map((slide) =>
+    target.kind === "dev" ? target.includeNotes : target.kind === "build" && reader !== "nobody";
+  const data = presenterSlides(deck, reader).map((slide) =>
     includeNotes ? slide : { ...slide, script: "" },
   );
   // A video is drawn in Chromium, which breaks Japanese by phrase itself.
@@ -149,7 +155,7 @@ export function renderDeckDocument(
       : "";
   const liveToken = target.kind === "dev" ? target.liveToken : undefined;
 
-  return htmlShell({
+  const html = htmlShell({
     lang: deck.deck.lang,
     title: deck.deck.title,
     head: `${ogp}<style>${playerChromeCss({ presenter: includeNotes, ...size })}</style>
@@ -179,6 +185,7 @@ export function renderDeckDocument(
   ${target.kind === "dev" && includeNotes ? `<script>${target.annotateScript}</script>` : ""}
   ${pluginPagesHtml(target, options.plugins ?? [])}`,
   });
+  return { html, reader };
 }
 
 /**
@@ -187,10 +194,7 @@ export function renderDeckDocument(
  * speaker's own. A URL alone says where the page is served, not who reads it: the speaker may
  * present from that very page.
  */
-function scriptReader(target: PageTarget): ScriptReader {
-  if (target.kind !== "build") {
-    return "speaker";
-  }
+function buildReader(target: { public?: boolean; script?: false }): ScriptReader {
   return target.script === false ? "nobody" : target.public === true ? "audience" : "speaker";
 }
 

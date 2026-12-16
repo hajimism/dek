@@ -6,13 +6,14 @@ import { shotCommand } from "../core/annotations.ts";
 import { type Diagnostic, hasErrors, type Skipped, type SkippedCheck } from "../core/diagnostic.ts";
 import { DekError } from "../core/error.ts";
 import { shellQuote } from "../core/escape.ts";
-import { withFrontmatterKey, withoutFrontmatterKey } from "../core/frontmatter-key.ts";
+import { withoutFrontmatterKey } from "../core/frontmatter-key.ts";
 import { PLAYWRIGHT_INSTALL, type PlaywrightRunner } from "../core/playwright.ts";
 import { PubError, request, serverOrigin, UPLOAD_TIMEOUT_MS } from "../core/pub/client.ts";
 import { asPending, awaitLogin, pendingLogin, startLogin } from "../core/pub/login.ts";
 import { locateQuote } from "../core/pub/quote.ts";
 import { forgetKey, type Key, readKey, readStoredKey, tokenFor } from "../core/pub/store.ts";
 import {
+  captureSource,
   deckSource,
   type PreparedVersion,
   prepareVersion,
@@ -22,7 +23,6 @@ import {
   writePreparedFiles,
 } from "../core/pub/version.ts";
 import { readRenames } from "../core/renames.ts";
-import { resolveProject } from "../core/resolve.ts";
 import { readSourceIfExists, writeInside } from "../core/safe-fs.ts";
 import { trackDrawing } from "../core/sandbox.ts";
 import {
@@ -446,6 +446,22 @@ export async function publishCommand(
   const slug = newSlug(target, flags);
   requireSendable(target, flags);
   const key = await requireKey(origin, flags);
+  const changed = (created = false) => {
+    const rest = !created && flags.slug !== undefined ? `--slug ${slug}` : "";
+    const retry = deckCommand("publish", target, flags, rest);
+    return new DekError("the deck changed while preparing the version; no version was uploaded", {
+      path: deck.dir,
+      hint: `${created ? "keep the new pub: in script.md and " : ""}finish editing, then run \`${retry}\` again`,
+    });
+  };
+  // Include edits during lint in the comparison, but report lint errors before archive errors.
+  let source: ReturnType<typeof captureSource>;
+  let captureError: unknown;
+  try {
+    source = captureSource(target);
+  } catch (error) {
+    captureError = error;
+  }
   const lint = await lintCommand({ project, decks: [deck], deck }, { cwd: options.cwd });
   const skippedLint = lint.skipped ?? [];
   if (hasErrors(lint.diagnostics)) {
@@ -458,12 +474,17 @@ export async function publishCommand(
     };
   }
 
+  if (!source) {
+    throw captureError ?? changed();
+  }
+
   // Build, check size, and validate the manifest before touching dek.pub or script.md.
   const { playerScript, pluginPageScripts } = await import("../runtime/player.ts");
   const prepared = await trackDrawing(async () =>
     prepareVersion(
       { project, deck },
       {
+        source,
         playerScript: await playerScript(),
         pluginScripts: await pluginPageScripts(),
         ...(options.runner ? { runner: options.runner } : {}),
@@ -484,18 +505,23 @@ export async function publishCommand(
   });
   requireValidManifest(manifest, deck.scriptPath);
 
+  if (!source.matches()) {
+    throw changed();
+  }
+
   let base: number | null = null;
   let frontmatterWritten = false;
   if (id === undefined) {
     const created = await createDeck(origin, key, { slug, title: deck.deck.title }, flags);
     id = created.id;
-    // Before the upload, so a failed one leaves the next publish on the same deck.
-    writePubId(target, id);
+    // Record the ID before uploading so a retry lands on the same deck.
+    const refreshed = refreshPreparedSource(target, version, source, id);
+    if (!refreshed) {
+      throw changed(true);
+    }
     frontmatterWritten = true;
-    // The line pub: added moves every heading below it and changes script.md; refresh source.tar
-    // and slideMap from disk so the upload matches what `dekc pub status` compares against.
-    deck = reread(target);
-    version = refreshPreparedSource({ project, deck }, version);
+    deck = refreshed.deck;
+    version = refreshed.version;
     requireUploadable(version, deck.dir);
     manifest = buildManifest({
       project,
@@ -609,23 +635,6 @@ async function createDeck(
     }
     throw error;
   }
-}
-
-/** The deck as script.md has it now, after publish changed it. */
-function reread({ project, deck }: ReadableDeck): ReadableDeck["deck"] {
-  const fresh = resolveProject(project.root).decks.find((entry) => entry.name === deck.name);
-  if (fresh === undefined) {
-    throw new DekError(`deck "${deck.name}" no longer reads after pub: was written`, {
-      path: deck.scriptPath,
-      hint: "run `dekc lint` to see why, then publish again",
-    });
-  }
-  return fresh;
-}
-
-function writePubId({ project, deck }: ReadableDeck, id: string): void {
-  const source = readSourceIfExists(deck.scriptPath, project.root) ?? "";
-  writeInside(deck.scriptPath, withFrontmatterKey(source, "pub", id), project.root);
 }
 
 // ---------------------------------------------------------------------------------------------

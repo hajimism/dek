@@ -50,13 +50,21 @@ const REASON_CHARS = 280;
 /** A sentence: up to a `.`, `!`, or `?` that ends a word, outside parentheses, as `(0 vs. 1)` is. */
 const SENTENCE = /(?:\([^)]*\)|\((?!\)|$)|[^()!?.]|[.!?](?!\s|$))+(?:[.!?]+|$)/g;
 
+// Playwright can dim entire call-log lines, including the prefix we need to recognize.
+function launchLines(error: unknown): string[] {
+  return Bun.stripANSI(error instanceof Error ? error.message : String(error)).split("\n");
+}
+
 /**
  * What Chromium said when it failed: its words for a sandbox that cannot start, else its first
  * line of error, past the call log's `- [pid=…][err]` and its own `[…:FATAL:…]`. Undefined when
  * it said nothing, as when Playwright found no Chromium to start.
  */
 export function chromiumFailure(error: unknown): string | undefined {
-  const lines = (error instanceof Error ? error.message : String(error)).split("\n");
+  return chromiumReason(launchLines(error));
+}
+
+function chromiumReason(lines: string[]): string | undefined {
   for (const pattern of [...SANDBOX_SAYS, CHROMIUM_SAYS]) {
     const line = lines.find((text) => pattern.test(text));
     if (line !== undefined) {
@@ -72,8 +80,8 @@ export function chromiumFailure(error: unknown): string | undefined {
  * sandbox.
  */
 export function launchFailure(error: unknown): string {
-  const first = (error instanceof Error ? error.message : String(error)).split("\n")[0] ?? "";
-  return chromiumFailure(error) ?? sentences(first);
+  const lines = launchLines(error);
+  return chromiumReason(lines) ?? sentences(lines[0] ?? "");
 }
 
 function sentences(text: string): string {

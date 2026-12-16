@@ -52,7 +52,7 @@ describe("sectionTiming", () => {
     ]);
   });
 
-  test("ignores blockquotes and splits duration by character count", () => {
+  test("ignores blockquotes when dividing the slot", () => {
     const rows = sectionTiming({
       ...DECK_SETTING_DEFAULTS,
       duration: "10m",
@@ -67,8 +67,49 @@ describe("sectionTiming", () => {
     ]);
   });
 
+  test("uses unrounded time, including beats, even when each estimate displays as zero", () => {
+    const rows = sectionTiming({
+      ...DECK_SETTING_DEFAULTS,
+      duration: "1m",
+      sections: [
+        { slug: "a", body: "あ", beats: [] },
+        { slug: "b", body: "> pause", beats: [] },
+        { slug: "c", body: "", beats: [{ body: "いう" }] },
+      ],
+    });
+    expect(rows).toEqual([
+      { slug: "a", estimateSeconds: 0, budgetSeconds: 20 },
+      { slug: "b", estimateSeconds: 0, budgetSeconds: 0 },
+      { slug: "c", estimateSeconds: 0, budgetSeconds: 40 },
+    ]);
+  });
+
+  test("rounds section boundaries so the presenter clock keeps the whole slot", () => {
+    const rows = sectionTiming({
+      ...DECK_SETTING_DEFAULTS,
+      duration: "1m",
+      sections: Array.from({ length: 7 }, (_, i) => ({
+        slug: String(i),
+        body: "hello",
+        beats: [],
+      })),
+    });
+    expect(rows.map((row) => row.budgetSeconds)).toEqual([9, 8, 9, 8, 9, 8, 9]);
+  });
+
+  test("leaves the slot undivided when there is only a direction", () => {
+    expect(
+      sectionTiming({
+        ...DECK_SETTING_DEFAULTS,
+        duration: "1m",
+        sections: [{ slug: "pause", body: "> wait", beats: [] }],
+      }),
+    ).toEqual([{ slug: "pause", estimateSeconds: 0 }]);
+  });
+
   test("reads the deck's own speaking rate", () => {
     const rows = sectionTiming({
+      duration: "2m",
       cjk_per_minute: 5,
       latin_per_minute: 13,
       sections: [
@@ -77,8 +118,8 @@ describe("sectionTiming", () => {
       ],
     });
     expect(rows).toEqual([
-      { slug: "intro", estimateSeconds: 60 },
-      { slug: "architecture", estimateSeconds: 60 },
+      { slug: "intro", estimateSeconds: 60, budgetSeconds: 60 },
+      { slug: "architecture", estimateSeconds: 60, budgetSeconds: 60 },
     ]);
   });
 });

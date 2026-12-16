@@ -60,7 +60,7 @@ export function watchDeck(
   };
 
   const scanOnce = (): void => {
-    const next = takeSnapshot(deckDir);
+    const next = takeSnapshot(deckDir, snapshot);
     const change = diffSnapshot(snapshot, next);
     snapshot = next;
     if (change.sync) {

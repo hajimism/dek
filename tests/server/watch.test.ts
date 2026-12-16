@@ -93,6 +93,58 @@ describe("watchDeck", () => {
     });
   });
 
+  test("adding, replacing and removing a shared image reloads the page and rechecks both slides", async () => {
+    const image = slideDocument(
+      '<section class="slide"><img src="assets/picture.svg?v=1#icon" alt="icon"></section>',
+    );
+    const script = "---\ntitle: Demo\n---\n\n## intro\n\n## Two {#two}\n";
+    await withTempProject(
+      { decks: [{ name: "demo", script, slides: { intro: image, two: image } }] },
+      async (root) => {
+        const dir = deckDir(root);
+        const asset = join(dir, "assets", "picture.svg");
+        const hub = createEventHub();
+        const measured: string[][] = [];
+        const diagnostics = () => waitForEvent(hub, (event) => event.type === "diagnostics");
+        const first = diagnostics();
+        const watcher = watchDeck(dir, emitTo(hub), {
+          pollIntervalMs: 20,
+          visual: true,
+          visualRunner: async (request) => {
+            if (request.kind === "pages") {
+              measured.push(request.pages.map((page) => page.slug));
+            }
+            return { overflows: [], contrasts: [] };
+          },
+        });
+        const check = async (edit: () => Promise<void>, missing: boolean) => {
+          const reload = waitForEvent(hub, (event) => event.type === "reload-script");
+          const result = diagnostics();
+          await edit();
+          const [event] = await Promise.all([result, reload]);
+          expect(
+            event.type === "diagnostics" &&
+              event.diagnostics.filter((d) => d.id === "DEK021").length,
+          ).toBe(missing ? 2 : 0);
+        };
+        try {
+          const initial = await first;
+          expect(
+            initial.type === "diagnostics" &&
+              initial.diagnostics.filter((d) => d.id === "DEK021").length,
+          ).toBe(2);
+          await check(() => writeEdit(asset, "<svg/>"), false);
+          await check(() => writeEdit(asset, '<svg width="50"/>'), false);
+          await check(() => rm(asset), true);
+          expect(measured).toEqual(Array(4).fill(["intro", "two"]));
+        } finally {
+          watcher.close();
+          hub.close();
+        }
+      },
+    );
+  });
+
   test("does not call visualRunner unless visual is enabled", async () => {
     await withTempProject(
       { decks: [{ name: "demo", slides: { intro: introHtml } }] },

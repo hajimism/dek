@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { loadConfig } from "./config.ts";
-import { renderDeckDocument } from "./document.ts";
+import { renderDeckPage } from "./document.ts";
 import { type DistOptions, distFile } from "./path.ts";
 import type { PlaywrightRunner } from "./playwright.ts";
 import { pluginPages } from "./plugin-host.ts";
@@ -9,8 +9,9 @@ import { asResolvedDeck, type ResolvedDeck } from "./resolve.ts";
 import { removeInside, writeInside } from "./safe-fs.ts";
 import { coverShot } from "./shot/still.ts";
 import { logicalSize } from "./size.ts";
+import { slideMap } from "./slide-map.ts";
 
-export type BuildResult = { outPath: string } & (
+export type BuildResult = { outPath: string; slideMap: ReturnType<typeof slideMap> } & (
   | {
       /** dist/<deck>.png, the link preview image. */
       image: string;
@@ -53,7 +54,7 @@ export async function buildDeck(
     // An image from an earlier build would outlive the tag that pointed at it.
     removeInside(imagePath, project.root);
   }
-  const html = renderDeckDocument(deck, {
+  const { html, reader } = renderDeckPage(deck, {
     playerScript: options.playerScript,
     plugins: pluginPages(project.root, deck.dir, options.pluginScripts ?? {}),
     target: {
@@ -75,9 +76,10 @@ export async function buildDeck(
         : {}),
     },
   });
+  const result = { outPath, slideMap: slideMap(deck, outPath, reader) };
   writeInside(outPath, html, project.root);
   if (shot) {
-    return { outPath, image: imagePath };
+    return { ...result, image: imagePath };
   }
-  return { outPath, imageSkipped: baseUrl ? "no-playwright" : "no-url" };
+  return { ...result, imageSkipped: baseUrl ? "no-playwright" : "no-url" };
 }

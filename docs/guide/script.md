@@ -94,9 +94,9 @@ A slide arrives before any of its beats. The paragraphs between `##` and the fir
 
 ## Timing
 
-`duration: 20m` is the budget for the talk. dek estimates how long the script takes from its body text: CJK text at 300 characters per minute, everything else at 130 words per minute. Blockquotes are directions and are not counted. Both rates can be changed in `dek.toml`.
+`duration: 20m` is the budget for the talk. dek estimates how long the script takes from its body text: CJK text at 300 characters per minute, everything else at 130 words per minute. Blockquotes are directions and are not counted. Set the rates for this talk with `cjk_per_minute` and `latin_per_minute` in the frontmatter. `dek.toml` sets the defaults for new decks.
 
-`dekc ls` prints the budget, the estimate, and a per-section breakdown. Each section's budget is `duration` split in proportion to its share of the text. Without `duration`, you get the estimate alone. If a Timeline exists from voice synthesis, `dekc ls` shows the actual narrated length next to the estimate. They sit side by side and are never conflated.
+`dekc ls` prints the budget, the estimate, and a per-section breakdown. The presenter and `dekc ls` divide `duration` in proportion to each section’s estimated speaking time. A minute of Japanese and a minute of English get equal shares. dek rounds the boundaries between sections to whole seconds so the budgets add up to the slot. If there is no speech to time, the sections have no budgets. Without `duration`, you get the estimate alone. If a Timeline exists from voice synthesis, `dekc ls` shows the actual narrated length next to the estimate. They sit side by side and are never conflated.
 
 A slide with a long demo and a short script will estimate short. If you plan to speak during the demo, write those words down. They then count. dek has no notation for silent time, in the script or in configuration.
 

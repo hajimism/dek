@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
-import { join, relative } from "node:path";
+import { relative } from "node:path";
 import type { AnnotationRow } from "../core/annotation-rows.ts";
 import { AnnotationOp, applyAnnotationOp, listAnnotations } from "../core/annotations.ts";
-import { fileInside, readTheme } from "../core/assets.ts";
+import { readTheme } from "../core/assets.ts";
 import { DekError, errorFields } from "../core/error.ts";
 import { escapeAttr, escapeHtml } from "../core/escape.ts";
 import { deckSlides, htmlShell, slidePlace, stampSlide } from "../core/html.ts";
@@ -15,6 +15,7 @@ import { followInside } from "../core/safe-fs.ts";
 import { voiceCacheFile } from "../core/voice.ts";
 import { deckRoutePath, parseDeckRoute, splitDeckPath, type VoiceFile } from "../runtime/routes.ts";
 import { EVENT_EXPOSURE, type Exposure, mayRead, type Route } from "./auth.ts";
+import { safeDeckAsset } from "./deck-assets.ts";
 import type { EventHub } from "./hub.ts";
 import type { RoomClient, Rooms } from "./rooms.ts";
 
@@ -297,14 +298,6 @@ async function annotationsResponse(
 
 function jsonNotFound(deckName: string): Response {
   return jsonResponse({ ok: false, error: { message: `deck "${deckName}" not found` } }, 404);
-}
-
-function safeDeckAsset(deckDir: string, relative: string): string | undefined {
-  const root = join(deckDir, "assets");
-  const found = fileInside(join(root, relative), root);
-  // assets/ may itself be a link, and then everything under what it points to is "inside" it:
-  // what is served must also be in the project, as every file dek reads is.
-  return found.kind === "file" ? followInside(found.path, deckProjectRoot(deckDir)) : undefined;
 }
 
 function jsonResponse(body: unknown, status = 200): Response {

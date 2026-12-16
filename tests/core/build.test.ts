@@ -368,7 +368,11 @@ describe("buildDeck link preview", () => {
       const result = await build(deckDir, { runner });
 
       expect(requests).toHaveLength(0);
-      expect(result).toEqual({ outPath: result.outPath, imageSkipped: "no-url" });
+      expect(result).toEqual({
+        outPath: result.outPath,
+        slideMap: expect.objectContaining({ out: result.outPath, deck: "demo" }),
+        imageSkipped: "no-url",
+      });
       expect(existsSync(join(deckDir, "dist", "demo.png"))).toBe(false);
       const html = await readFile(result.outPath, "utf8");
       expect(html).toContain('<meta property="og:title" content="Why dek">');
@@ -383,7 +387,11 @@ describe("buildDeck link preview", () => {
       await copyFile(join(assetFixturesDir, "pixel.png"), join(deckDir, "assets", "pixel.png"));
       const result = await build(deckDir, { runner: async () => null });
 
-      expect(result).toEqual({ outPath: result.outPath, imageSkipped: "no-playwright" });
+      expect(result).toEqual({
+        outPath: result.outPath,
+        slideMap: expect.objectContaining({ out: result.outPath, deck: "demo" }),
+        imageSkipped: "no-playwright",
+      });
       const html = await readFile(result.outPath, "utf8");
       expect(html).toContain('<meta property="og:url" content="https://example.com/demo.html">');
       expect(html).not.toContain("og:image");
