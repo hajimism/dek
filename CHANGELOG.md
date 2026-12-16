@@ -2,6 +2,27 @@
 
 Release notes for `@hajimism/dek`. From 0.1.0 on, release-please writes this file from the Conventional Commits on `main`.
 
+## [0.9.0](https://github.com/hajimism/dek/compare/v0.8.1...v0.9.0) (2026-12-16)
+
+
+### ⚠ BREAKING CHANGES
+
+* **build:** keep the script out of slide maps with --no-script
+
+### Bug Fixes
+
+* **build:** keep the script out of slide maps with --no-script ([ba473e0](https://github.com/hajimism/dek/commit/ba473e02c6f6f7bf7c5b37f8a68ef3bde6242785))
+* **dev:** reload and check the deck when a referenced asset changes or appears ([b38a6a3](https://github.com/hajimism/dek/commit/b38a6a39dde980aabdaba10ba582df3b24cc2ebf))
+* **pub:** stop a publish when archived inputs change during preparation ([6c57cf0](https://github.com/hajimism/dek/commit/6c57cf0f384904e636ac48e01b02d471b2558e22))
+* read Chromium diagnostics from colored Playwright logs ([a8da6ca](https://github.com/hajimism/dek/commit/a8da6ca06737f26ae47890f76cf46a4f064d8114))
+* **timing:** divide the slot by speaking time and round section boundaries ([85ad05e](https://github.com/hajimism/dek/commit/85ad05ea7df71b90b0cc6fd88df3aaef3a614de8))
+
+
+### Documentation
+
+* move security guarantees and operating rules out of ADRs ([cbe0b82](https://github.com/hajimism/dek/commit/cbe0b82c1dc3e902ad98ff13503be9e9e3f5481b))
+* replace historical ADR citations with local rationale ([be4ac62](https://github.com/hajimism/dek/commit/be4ac62de39dbab60f7770d686024c03eca8f8de))
+
 ## [0.8.1](https://github.com/hajimism/dek/compare/v0.8.0...v0.8.1) (2026-11-29)
 
 
