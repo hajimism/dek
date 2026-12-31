@@ -17,25 +17,25 @@
     "db:generate": "void db generate"
   },
   "dependencies": {
-    "@better-auth/api-key": "1.7.29",
-    "better-auth": "1.7.29",
-    "hono": "^4.13.16",
-    "svelte": "5.60.0",
+    "@better-auth/api-key": "1.7.32",
+    "better-auth": "1.7.32",
+    "hono": "^5.0.5",
+    "svelte": "5.63.0",
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "1.10.2",
+    "@cloudflare/vitest-plugin": "1.13.2",
     "@cloudflare/workers-types": "^5.20261102.1",
-    "@sveltejs/vite-plugin-svelte": "7.3.2",
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
     "@vitest/browser-playwright": "5.1.0",
-    "@void/svelte": "1.13.0",
-    "playwright": "1.65.2",
-    "svelte-check": "4.7.9",
-    "typescript": "~6.0.3",
+    "@void/svelte": "1.20.0",
+    "playwright": "1.66.1",
+    "svelte-check": "4.8.2",
+    "typescript": "~7.1.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
     "vite-plus": "1.8.0",
     "vitest": "5.1.0",
     "vitest-browser-svelte": "3.1.0",
-    "void": "1.13.0"
+    "void": "1.20.0"
   }
 }
